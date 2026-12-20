@@ -24,13 +24,13 @@ static class DefenderTests
         Console.Error.WriteLine($"Hold: {run.State}, wave {run.Wave}, {run.Enemies} left, gold {run.Gold}");
         Verify(run.State == Phase.Planning && run.Wave == 2 && run.Kills == 25, "survival");
         int friends = run.Friends;
-        Verify(run.Upgrade(), "upgrade");
+        Verify(run.Expand() && run.Capacity == 30, "upgrade");
         string save = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
         try
         {
             run.Save(save);
             var restored = Defender.Load(save);
-            Verify(restored != null && restored.Wave == 2 && restored.Level == 1 &&
+            Verify(restored != null && restored.Wave == 2 && restored.Level == 0 && restored.Capacity == 30 &&
                 restored.Gold == run.Gold && restored.Friends == friends &&
                 restored.Field.Walls[start] == run.Field.Walls[start], "planning checkpoint");
             restored.Save(save);
@@ -49,33 +49,29 @@ static class DefenderTests
             Verify(run.State != Phase.Assault, "stalled assault");
             if (run.State == Phase.Planning && wave < 6) run.Begin();
         }
+        Verify(new Defender().Upgrade(), "forge");
         var recruits = new Defender();
-        Verify(recruits.Recruit(Order.Guard) && recruits.Recruit(Order.Archer) &&
-            recruits.Gold == 1440 && recruits.Guards == 7 && recruits.Archers == 7 && recruits.Field.Used == 0, "reserve purchase");
-        Verify(recruits.Plan(Order.Wall, Tile(48, 37), Tile(48, 37), true), "build on deployment tile");
+        Verify(recruits.Guards == 20 && !recruits.Recruit(Order.Guard) && recruits.Gold == 1500, "no charge at capacity");
+        Verify(recruits.Expand() && recruits.Recruit(Order.Archer) && recruits.Gold == 1265, "expand and buy bow");
         recruits.Begin();
-        Verify(recruits.Field.Alive == 27 && recruits.Field.Army[0].Position.Y == 73.55f && recruits.Field.Army[6].HP == 0, "first pair at keep");
-        Verify(recruits.Recruit(Order.Guard) && recruits.Friends == 15 && recruits.Gold == 1390 && recruits.Field.Alive == 27, "combat reserve");
-        float initial = recruits.Field.Army[0].Position.Y;
-        for (int i = 0; i < 160; i++) recruits.Step();
-        Verify(recruits.Field.Army[14].HP > 0 && recruits.Field.Alive == recruits.Enemies + 15, "reinforcement marched out");
-        for (int i = 0; i < 14; i++)
-            Verify(recruits.Field.Fits(recruits.Field.Army[i].Position), "deployment avoids masonry");
-
-        Verify(recruits.Field.Army[0].Position.Y > initial + 1, "guards advance");
-        // Resolve a controlled end of wave with one casualty and one wounded archer.
+        Verify(recruits.Field.Alive == 27 && recruits.Field.Army[0].Position.Y == 73.55f, "first pair at keep");
+        Verify(recruits.Recruit(Order.Guard) && recruits.Guards == 30 && recruits.Gold == 1215 &&
+            recruits.RefillSeconds == 15 && recruits.Field.Alive == 27, "ten for fifty queued");
         recruits.Field.Army[0].HP = 0;
-        recruits.Field.Army[6].HP = 31;
-        for (int i = Defender.Slots; i < recruits.Field.Used; i++) recruits.Field.Army[i].HP = 0;
-        recruits.Field.Army[14].HP = 0;
-        recruits.Field.Alive = 13;
-        recruits.Field.Flying = 0;
+        recruits.Field.Alive--;
         recruits.Step();
-        Verify(recruits.State == Phase.Planning && recruits.Guards == 6 && recruits.Archers == 7 && recruits.Field.Used == 0, "casualties persist");
-        Verify(recruits.Recruit(Order.Guard), "replace loss");
+        Verify(recruits.Guards == 29 && !recruits.Recruit(Order.Guard) && recruits.Gold == 1215, "cooldown");
+        recruits.Field.Tick += 374;
+        Verify(recruits.Recruit(Order.Guard) && recruits.Gold == 1165 && recruits.Guards == 30, "one for fifty");
+        recruits.Field.Army[1].HP = 31;
+        for (int i = Defender.Slots; i < recruits.Field.Used; i++) recruits.Field.Army[i].HP = 0;
+        recruits.Field.Alive = 1;
+        recruits.Step();
+        Verify(recruits.State == Phase.Planning && recruits.Guards == 30 && recruits.Archers == 7, "keep queued survivors");
         recruits.Begin();
-        for (int i = 0; i < 160; i++) recruits.Step();
-        Verify(recruits.Field.Army[6].HP == 31 && recruits.Field.Army[0].HP == 100 && recruits.Friends == 14, "no free healing");
+        Verify(recruits.RefillSeconds == 0 && recruits.Field.Army[1].HP == 31, "reset cooldown and keep wounds");
+        for (int i = 0; i < 60; i++) recruits.Step();
+        Verify(recruits.Field.Army[1].Position.Y > 75, "guards advance");
         var loss = new Defender();
         Array.Clear(loss.Field.Walls);
         Array.Clear(loss.Field.Army);

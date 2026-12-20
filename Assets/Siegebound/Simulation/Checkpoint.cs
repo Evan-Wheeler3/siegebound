@@ -6,7 +6,7 @@ namespace Siegebound
 {
     public sealed partial class Defender
     {
-        const int Version = 2;
+        const int Version = 3;
         const int Signature = 0x53494745;
 
         // Only stable planning boundaries are persisted. Mid-wave termination
@@ -24,6 +24,7 @@ namespace Siegebound
                 writer.Write(Gold);
                 writer.Write(Level);
                 writer.Write(Kills);
+                writer.Write(Capacity);
                 for (int c = 0; c < Battle.Cells; c++)
                 {
                     if (Field.Original[c] == 0) continue;
@@ -71,7 +72,7 @@ namespace Siegebound
         {
             if (input.ReadInt32() != Signature) return null;
             int version = input.ReadInt32();
-            if (version != 1 && version != Version) return null;
+            if (version < 1 || version > Version) return null;
             var run = new Defender
             {
                 Wave = input.ReadInt32(),
@@ -82,6 +83,7 @@ namespace Siegebound
                 Archers = 0
             };
             if (run.Wave < 1 || run.Gold < 0 || run.Level < 0 || run.Level > 4 || run.Kills < 0) return null;
+            if (version >= 3) run.Capacity = input.ReadInt32();
             Battle field = run.Field;
             field.Power = run.Level;
             field.Alive = 0;
@@ -107,6 +109,8 @@ namespace Siegebound
                 run.Enlist(i, bow, hp);
             }
             if (input.ReadInt32() != Signature || input.BaseStream.Position != input.BaseStream.Length) return null;
+            if (version < 3) run.Capacity = Math.Min(Slots - run.Archers, Math.Max(20, run.Guards));
+            if (run.Capacity < run.Guards || run.Capacity > Slots - run.Archers) return null;
             field.Rebuild();
             run.Message = "Defenses restored. Prepare for the next assault.";
             return run;

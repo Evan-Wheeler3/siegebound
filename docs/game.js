@@ -66,8 +66,8 @@ async function boot(){
   F.Cancel();mode=n;mark=null;refresh()
   notify(['Drag to pan · Pinch to zoom and rotate','Drag across empty ground. Release to build.','Tap clear ground to place an arrow tower.','','','Tap damaged stonework or rubble.','','Tap the field to aim. The blast can hit allies.'][n])
  }
- const labels=['Pan','Wall','Tower','+ Guard','+ Bow','Repair','','Forge']
- const costs=[0,25,150,25,35,0,0,150]
+ const labels=['Pan','Wall','Tower','Refill','+ Bow','Repair','','Forge']
+ const costs=[0,25,150,50,35,0,0,150]
  for(let i=0;i<8;i++){
   if(i===6)continue
   button('planning','tool'+i,icon(paths[i])+'<span>'+labels[i]+'</span><em>'+(costs[i]||'')+'</em>',()=>{
@@ -81,6 +81,11 @@ async function boot(){
    }else tool(mode===i?0:i)
   })
  }
+ button('planning','barracks',icon(paths[2])+'<span>Barracks</span><em>+10 · 200</em>',()=>{
+  mode=0;F.Cancel()
+  if(F.Expand()){save(true);tone(230,550,.25)}
+  refresh();notify(F.Message())
+ })
  for(const i of [3,4]){
   const b=button('assault','send'+i,labels[i]+' <em>'+costs[i]+'</em>',()=>{
    if(F.Recruit(i))tone(330,520,.13)
@@ -90,13 +95,13 @@ async function boot(){
  }
  const begin=button('planning','begin','Begin wave',()=>{
   save();undo.length=0;F.Begin();speed=1;paused=false;lag=0;tool(0)
-  tone(140,260,.7,.18);notify(state[3]+' marching out · Tap + Guard or + Bow to reinforce.')
+  tone(140,260,.7,.18);notify(state[3]+' marching out · Refill replaces fallen infantry for 50 gold.')
  })
  begin.className='primary'
  $('home').innerHTML=icon('M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0')
  $('menu').innerHTML=icon('M3 5h18M3 12h18M3 19h18')
  $('home').onclick=()=>{world.center();dirty=true}
- $('help').onclick=()=>modal('Defend the gold keep','Build on flat ground south of the river. Drag walls and tap to place towers. Each tap on + Guard or + Bow recruits one soldier. They deploy automatically each wave. Survivors keep their health. Recruit during battle to send reinforcements from the keep. Forge strengthens attacks. When the wave starts, red troops can breach walls. Aim ahead of them and allow 1.2 seconds for the shot. Drag to pan, pinch to zoom, twist to turn. The menu includes undo and restart.',[['Got it',close]])
+ $('help').onclick=()=>modal('Defend the gold keep','Build on flat ground south of the river. Drag walls and tap to place towers. Refill replaces all missing infantry for 50 gold, with a 15-second cooldown during battle. Barracks adds 10 slots for 200 gold this run. Bows cost 35 each. They deploy automatically each wave. Survivors keep their health. Recruit during battle to send reinforcements from the keep. Forge strengthens attacks. When the wave starts, red troops can breach walls. Aim ahead of them and allow 1.2 seconds for the shot. Drag to pan, pinch to zoom, twist to turn. The menu includes undo and restart.',[['Got it',close]])
  $('menu').onclick=menu
  function close(){$('curtain').hidden=true;last=performance.now();dirty=true}
  function restart(){
@@ -126,7 +131,13 @@ async function boot(){
   $('friends').textContent=s[3];$('reds').textContent=s[0]?s[4]:s[5]
   $('threat').textContent=s[0]?'Enemies':'Incoming'
   for(let i=0;i<6;i++)$('tool'+i).classList.toggle('active',mode===i)
-  $('tool3').querySelector('span').textContent='+ Guard ('+(s[3]-s[14])+')'
+  const guards=s[3]-s[14],capacity=F.Capacity(),wait=F.Cooldown()
+  $('tool3').querySelector('span').textContent='Refill '+guards+'/'+capacity
+  $('tool3').disabled=guards>=capacity||s[2]<50
+  $('barracks').disabled=capacity+s[14]+10>128||s[2]<200
+  $('send3').disabled=guards>=capacity||wait>0||s[2]<50
+  const refill='Refill '+guards+'/'+capacity+' · '+(wait?wait+'s':'50')
+  if($('send3').textContent!==refill)$('send3').textContent=refill
   $('tool4').querySelector('span').textContent='+ Bow ('+s[14]+')'
   $('tool7').lastChild.textContent=s[6]===4?'Max':s[7]
   $('speed').textContent=speed+'×';$('pause').textContent=paused?'Resume':'Pause'
@@ -209,7 +220,7 @@ async function boot(){
  }
  if(!saved)save()
  $('hud').hidden=false;refresh();close()
- notify(!storage?'Storage unavailable. Progress lasts for this tab.':saved&&state[1]>1?'Castle restored.':'Tap + Guard or + Bow. Troops deploy automatically.',5000)
+ notify(!storage?'Storage unavailable. Progress lasts for this tab.':saved&&state[1]>1?'Castle restored.':'Begin wave to march out. Refill replaces lost infantry.',5000)
  requestAnimationFrame(frame)
 }
 boot().catch(e=>{console.error(e);modal('Could not load the field',String(e.message),[['Retry',()=>location.reload()]])})

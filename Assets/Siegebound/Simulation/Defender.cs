@@ -8,7 +8,7 @@ namespace Siegebound
     public sealed partial class Defender
     {
         public const int Keep = 35 * Battle.Width + 48, Slots = 128;
-        public const int WallCost = 25, TowerCost = 150, GuardCost = 25, ArcherCost = 35;
+        public const int WallCost = 25, TowerCost = 150, RefillCost = 50, BarracksCost = 200, ArcherCost = 35;
         public readonly Battle Field = new Battle(2, Trial.Mixed, true);
         public Phase State { get; private set; }
         public int Gold { get; private set; } = 1500;
@@ -22,6 +22,9 @@ namespace Siegebound
         public int UpgradeCost => 150 + Level * 75;
         public int Archers { get; private set; }
         public int Guards => Friends - Archers;
+        public int Capacity { get; private set; } = 20;
+        int refillReady;
+        public int RefillSeconds => State == Phase.Assault ? Math.Max(0, refillReady - Field.Tick + Battle.Hz - 1) / Battle.Hz : 0;
         int deployed, nextRank, waiting;
         readonly Soldier[] reserve = new Soldier[Slots];
         public string Message { get; private set; } = "Defend the gold keep. Build south of the river.";
@@ -34,7 +37,7 @@ namespace Siegebound
         public Defender()
         {
             Field.Used = 0;
-            for (int i = 0; i < 12; i++) Enlist(i, i >= 6, 100);
+            for (int i = 0; i < Capacity + 6; i++) Enlist(i, i >= Capacity, 100);
         }
 
         // Planning slots contain only roster data. No unit occupies the map until Begin.
@@ -45,27 +48,42 @@ namespace Siegebound
             if (bow) Archers++;
         }
 
+        public bool Expand()
+        {
+            if (State != Phase.Planning || Capacity + 10 + Archers > Slots) return Fail("Barracks at capacity.");
+            if (Gold < BarracksCost) return Fail("Not enough gold.");
+            Gold -= BarracksCost;
+            Capacity += 10;
+            Message = $"Barracks expanded · Refill to field {Capacity} infantry";
+            return true;
+        }
+
         public bool Recruit(Order action)
         {
             if (State == Phase.Fallen || (action != Order.Guard && action != Order.Archer)) return false;
             Cancel();
             bool bow = action == Order.Archer;
-            int cost = bow ? ArcherCost : GuardCost;
-            int slot = -1;
-            for (int i = 0; i < Slots; i++)
-                if (Field.Army[i].HP <= 0 && reserve[i].HP <= 0) { slot = i; break; }
-            if (slot < 0) return Fail("Garrison full.");
+            int count = bow ? 1 : Capacity - Guards;
+            int cost = bow ? ArcherCost : RefillCost;
+            if (count <= 0) return Fail("Infantry full.");
+            if (bow && Capacity + Archers >= Slots) return Fail("Garrison full.");
+            if (!bow && RefillSeconds > 0) return Fail($"Refill in {RefillSeconds}s");
             if (Gold < cost) return Fail("Not enough gold.");
             Gold -= cost;
-            Enlist(slot, bow, 100);
+            int left = count;
+            for (int i = 0; i < Slots && left > 0; i++)
+            {
+                if (Field.Army[i].HP > 0 || reserve[i].HP > 0) continue;
+                Enlist(i, bow, 100);
+                if (State == Phase.Assault) Queue(i);
+                left--;
+            }
             if (State == Phase.Assault)
             {
-                deployed++;
-                Queue(slot);
-                Message = $"{action} recruited · {waiting} at the gate";
-                return true;
+                deployed += count;
+                if (!bow) refillReady = Field.Tick + 15 * Battle.Hz;
             }
-            Message = $"+1 {action} · {Guards} guards and {Archers} archers ready";
+            Message = bow ? $"+1 archer · {Archers} bows" : $"+{count} infantry · {Guards}/{Capacity} ready";
             return true;
         }
 
@@ -171,6 +189,7 @@ namespace Siegebound
         {
             if (State != Phase.Planning) return;
             Cancel();
+            refillReady = 0;
             deployed = Friends;
             nextRank = Field.Tick;
             for (int i = 0; i < Slots; i++)

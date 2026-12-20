@@ -64,3 +64,4 @@ h1{font:normal 27px Georgia;letter-spacing:2px;color:var(--gold);margin:10px 0}
 
 #tool3,#tool4{flex-grow:1.45}#tool3 em,#tool4 em{display:block;margin:0}#tool3 svg,#tool4 svg{height:16px;margin:0 auto}#planning button{white-space:nowrap}
 @media(max-width:545px){#planning button{font-size:10px}#planning #begin{font-size:11px}}
+#barracks em{display:block;margin:0}#barracks svg{height:16px;margin:0 auto}#barracks{flex-grow:1.2}#send3{white-space:normal}

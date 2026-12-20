@@ -1,6 +1,6 @@
 # Browser Defender
 
-Troops march through the keep door two at a time as space clears. During assaults the web controls buy additional guards or archers at normal prices. Allies includes queued troops. Linux Release tests and all 48 benchmark endpoint comparisons passed. Local mobile-sized WebKit verified purchases and queue drainage. Unity and physical iPhone remain unverified.
+Troops march through the keep door two at a time as space clears. Refill replaces lost guards for 50 gold, including during combat with a 15-second cooldown. Web barracks upgrades persist in version 3 saves. Older rosters retain their soldiers. Allies includes queued troops. Linux Release tests and all 48 benchmark endpoint comparisons passed. Local mobile-sized WebKit verified purchases, cooldown display, undo and offline restoration. Unity and physical iPhone remain unverified.
 
 The roster update removes manual troop placement and preserves wounded survivors across waves. Previous saves import their troop health and classes. Native Unity and physical phone checks for this update remain outstanding.
 

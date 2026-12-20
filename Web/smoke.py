@@ -16,12 +16,17 @@ with sync_playwright() as runner:
         page.goto(f"http://127.0.0.1:{server.server_port}/")
         page.locator("#begin").wait_for()
         page.wait_for_function("!!navigator.serviceWorker.controller")
+        assert page.locator("#tool3").is_disabled()
+        page.locator("#barracks").tap()
         page.locator("#tool3").tap()
+        assert page.locator("#cash").text_content() == "1,250"
         assert page.locator("#tool6").count() == 0
-        assert page.locator("#friends").text_content() == "13"
+        assert page.locator("#friends").text_content() == "36"
         page.locator("#menu").tap()
         page.get_by_text("Undo order", exact=True).tap()
-        assert page.locator("#friends").text_content() == "12"
+        assert page.locator("#friends").text_content() == "26"
+        page.locator("#menu").tap()
+        page.get_by_text("Undo order", exact=True).tap()
         page.locator("#tool1").tap()
         page.mouse.move(392, 156)
         page.mouse.down()
@@ -30,17 +35,22 @@ with sync_playwright() as runner:
         gold = page.locator("#cash").text_content()
         assert gold == "1,325", gold
         page.locator("#tool4").tap()
-        assert page.locator("#friends").text_content() == "13"
+        assert page.locator("#friends").text_content() == "27"
         gold = page.locator("#cash").text_content()
         assert gold == "1,290"
+        page.locator("#barracks").tap()
+        gold = page.locator("#cash").text_content()
         server.shutdown()
 
     page.reload()
     page.locator("#begin").wait_for()
     assert page.locator("#cash").text_content() == gold
-    assert page.locator("#friends").text_content() == "13"
+    assert page.locator("#friends").text_content() == "27"
     page.locator("#begin").tap()
     page.locator("#pause").tap()
+    page.locator("#send3").tap()
+    assert page.locator("#friends").text_content() == "37"
+    assert "15s" in page.locator("#send3").text_content()
     page.locator("#aim").tap()
     page.touchscreen.tap(361, 106)
     page.locator("#fire").tap()

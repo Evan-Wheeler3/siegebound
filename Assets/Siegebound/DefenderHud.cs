@@ -9,7 +9,7 @@ namespace Siegebound
         Order order;
         int firstCell = -1, speed = 1, record;
         bool valid, confirm;
-        static readonly string[] Tools = { "Pan", "Wall 25", "Tower 150", "+ Guard 25", "+ Bow 35", "Repair" };
+        static readonly string[] Tools = { "Pan", "Wall 25", "Tower 150", "Refill 50", "+ Bow 35", "Repair" };
         static readonly Color Ink = new Color(.048f, .11f, .12f, .96f);
         static readonly Color Brass = new Color(1, .79f, .35f);
         static readonly Color Teal = new Color(.12f, .47f, .43f);
