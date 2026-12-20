@@ -2,7 +2,7 @@
 
 ## Source and CI
 
-Create an empty private Evan-Wheeler3/siegebound repository and grant the GitHub integration contents and workflow write access. Push main from this local repository once authorized. Enable the repository variable ENABLE_LINUX_CI=true only after checking included minutes and spending controls. This enables the Linux suite for pushes, PRs and dispatch. GitHub documents [Ubuntu and Mac runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) and [standard Linux x64 pricing](https://docs.github.com/en/billing/reference/actions-runner-pricing) of $0.006/min beyond allowances when checked. Storage and rates may vary. The account allowance endpoint returned 404. No paid capacity was ordered.
+The public repository uses standard GitHub-hosted Linux CI on pushes, PRs and dispatch. If made private, check billing before setting ENABLE_LINUX_CI=true. GitHub documents [Ubuntu and Mac runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) and [standard Linux x64 pricing](https://docs.github.com/en/billing/reference/actions-runner-pricing) of $0.006/min beyond allowances when checked. Storage and rates may vary. The account allowance endpoint returned 404. No paid capacity was ordered.
 
 ## Unity
 

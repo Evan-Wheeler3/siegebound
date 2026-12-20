@@ -4,7 +4,7 @@ permissions:
   contents: read
 jobs:
   simulation:
-    if: vars.ENABLE_LINUX_CI == 'true'
+    if: github.event.repository.private == false || vars.ENABLE_LINUX_CI == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

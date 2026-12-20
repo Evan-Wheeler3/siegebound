@@ -1,5 +1,6 @@
 # SIEGEBOUND
 
+[Battlefield replay](docs/replay.mp4) · [All 48 benchmark results](Benchmarks/linux.csv)
 Native landscape iPhone siege strategy game in development. The first slice is a battlefield laboratory. See [status](PROJECT_STATUS.md), [build instructions](BUILD_GUIDE.md) and [measurements](BENCHMARK_RESULTS.md).
 
 Run the portable regression and benchmark suite with .NET 8.
