@@ -1,0 +1,41 @@
+name: Battlefield
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  simulation:
+    if: vars.ENABLE_LINUX_CI == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet build Tools -c Release
+      - run: dotnet Tools/bin/Release/net8.0/Bench.dll > results.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: headless
+          path: results.csv
+          retention-days: 7
+  ios:
+    needs: simulation
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, macOS, siegebound]
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: Tools/ios.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unsigned-xcode-and-tests
+          path: |
+            Builds/iOS/
+            Builds/*.xml
+          retention-days: 3

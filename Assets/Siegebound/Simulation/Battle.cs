@@ -1,0 +1,203 @@
+using System;
+using V = System.Numerics.Vector2;
+
+namespace Siegebound
+{
+    public enum Trial { Mixed, Idle, March, Choke, Melee, Volley, Siege, Breach }
+    public struct Soldier
+    {
+        public V Position, Previous, Velocity;
+        public int HP, Team, Target, Ready, Death;
+        public bool Bow;
+    }
+    public struct Shot
+    {
+        public V From, To;
+        public int Start, End, Target;
+        public float Progress(int tick) => (tick - Start) / (float)(End - Start);
+    }
+
+    public sealed class Battle
+    {
+        public const int Width = 96, Cells = Width * Width, Hz = 25;
+        public const float Radius = 8;
+        public static readonly V Engine = new V(96, 24);
+        public readonly Soldier[] Army;
+        public readonly Shot[] Shots = new Shot[8192];
+        public readonly int[] Walls = new int[Cells];
+        public readonly Trial Mode;
+        public int Tick, Alive, Flying, Ready, BurnUntil, Breaches;
+        public V Fire;
+        public bool Automatic = true;
+        readonly int[] head = new int[Cells], next, damage, queue = new int[Cells];
+        readonly int[][] distance = { new int[Cells], new int[Cells] };
+        static readonly int[] steps = { 1, -1, Width, -Width };
+        public static int Cell(V p) => (int)(p.X / 2) + Width * (int)(p.Y / 2);
+        public static V Center(int c) => new V(2 * (c % Width) + 1, 2 * (c / Width) + 1);
+        public int Cost(int team, int c) => distance[team][c];
+
+        public Battle(int count, Trial mode)
+        {
+            if (count < 2 || count > 10000 || count % 2 != 0) throw new ArgumentOutOfRangeException();
+            Mode = mode;
+            Army = new Soldier[count]; next = new int[count]; damage = new int[count];
+            Alive = count;
+            int cols = (int)Math.Ceiling(Math.Sqrt(count * .8));
+            for (int i = 0; i < count; i++)
+            {
+                int t = i % 2, slot = i / 2;
+                float gap = mode == Trial.Melee ? .65f : mode == Trial.Volley ? 4 : 11;
+                V p = new V(96 + (slot % cols - (cols - 1) * .5f) * 1.15f, 96 + (2 * t - 1) * (gap + slot / cols * 1.1f));
+                Army[i] = new Soldier
+                {
+                    Team = t,
+                    HP = 100,
+                    Position = p,
+                    Previous = p,
+                    Target = -1,
+                    Bow = mode == Trial.Volley || (mode == Trial.Mixed && slot % 7 == 0),
+                    Ready = slot % 17
+                };
+            }
+            if (mode == Trial.Choke || mode == Trial.Breach || mode == Trial.Mixed)
+                for (int x = 1; x < Width - 1; x++)
+                    if (mode == Trial.Breach || Math.Abs(x - 48) > (mode == Trial.Mixed ? 9 : 2))
+                        Walls[48 * Width + x] = 120;
+            Rebuild();
+        }
+
+        // Multi-source breadth-first flood from the opposite deployment line.
+        public void Rebuild()
+        {
+            for (int t = 0; t < 2; t++)
+            {
+                int[] d = distance[t];
+                int end = 0;
+                for (int c = 0; c < Cells; c++) d[c] = int.MaxValue;
+                for (int x = 1; x < Width - 1; x++)
+                {
+                    int c = (t == 0 ? 91 : 4) * Width + x;
+                    if (Walls[c] == 0) { d[c] = 0; queue[end++] = c; }
+                }
+                for (int k = 0; k < end; k++)
+                {
+                    int c = queue[k];
+                    foreach (int s in steps)
+                    {
+                        int n = c + s;
+                        if (n < Width || n >= Cells - Width || n % Width == 0 || n % Width == Width - 1 ||
+                           Walls[n] > 0 || d[n] != int.MaxValue) continue;
+                        d[n] = d[c] + 1; queue[end++] = n;
+                    }
+                }
+            }
+        }
+
+        public bool Launch(V point)
+        {
+            if (Tick < Ready || !(V.DistanceSquared(point, Engine) <= 170 * 170) ||
+               point.X < 2 || point.X > 190 || point.Y < 2 || point.Y > 190 || Flying == Shots.Length) return false;
+            Shots[Flying++] = new Shot { From = Engine, To = point, Target = -1, Start = Tick, End = Tick + 30 };
+            Ready = Tick + 105;
+            return true;
+        }
+
+        void Impact(V p)
+        {
+            Fire = p; BurnUntil = Tick + 75;
+            bool dirty = false;
+            for (int c = 0; c < Cells; c++)
+                if (Walls[c] > 0 && V.DistanceSquared(Center(c), p) < Radius * Radius)
+                { Walls[c] = 0; Breaches++; dirty = true; }
+            if (dirty) Rebuild();
+            for (int i = 0; i < Army.Length; i++)
+            {
+                ref Soldier a = ref Army[i];
+                V v = a.Position - p;
+                if (a.HP <= 0 || v.LengthSquared() > Radius * Radius) continue;
+                damage[i] += (int)(160 - 10 * v.Length());
+                a.Velocity = v.LengthSquared() < .001f ? new V(12, 0) : V.Normalize(v) * 16;
+            }
+        }
+
+        public void Step()
+        {
+            Tick++;
+            Array.Clear(damage, 0, damage.Length);
+            if (Automatic && Mode == Trial.Breach) Launch(new V(97, 97));
+            if (Automatic && (Mode == Trial.Siege || Mode == Trial.Mixed)) Launch(new V(96, 108));
+            for (int k = Flying - 1; k >= 0; k--)
+            {
+                Shot s = Shots[k];
+                if (Tick < s.End) continue;
+                if (s.Target < 0) Impact(s.To);
+                else if (V.DistanceSquared(Army[s.Target].Position, s.To) < 4) damage[s.Target] += 34;
+                Shots[k] = Shots[--Flying];
+            }
+            Array.Clear(head, 0, Cells);
+            for (int i = 0; i < Army.Length; i++)
+            {
+                ref Soldier a = ref Army[i];
+                if (a.HP <= 0) continue;
+                a.Previous = a.Position;
+                int c = Cell(a.Position);
+                next[i] = head[c]; head[c] = i + 1;
+                if (Tick < BurnUntil && Tick % 5 == 0 && V.DistanceSquared(a.Position, Fire) < 25) damage[i] += 6;
+            }
+            for (int i = 0; i < Army.Length; i++)
+                if (Army[i].HP > 0 && Mode != Trial.Idle) Act(i);
+            for (int i = 0; i < Army.Length; i++)
+            {
+                ref Soldier a = ref Army[i];
+                if (a.HP > 0 && (a.HP -= damage[i]) <= 0) { Alive--; a.Death = Tick; }
+            }
+        }
+
+        void Act(int i)
+        {
+            ref Soldier a = ref Army[i];
+            V p = a.Previous, push = V.Zero;
+            int c = Cell(p), target = -1;
+            bool scan = a.Bow && Tick >= a.Ready && (i + Tick) % 5 == 0;
+            int r = scan ? 8 : 1;
+            float best = scan ? 256 : 3.24f;
+            for (int y = Math.Max(1, c / Width - r); y <= Math.Min(Width - 2, c / Width + r); y++)
+                for (int x = Math.Max(1, c % Width - r); x <= Math.Min(Width - 2, c % Width + r); x++)
+                    for (int j = head[y * Width + x] - 1; j >= 0; j = next[j] - 1)
+                    {
+                        if (i == j) continue;
+                        ref Soldier b = ref Army[j];
+                        V delta = p - b.Previous;
+                        float d = delta.LengthSquared();
+                        if (d < 1.1f) push += delta * (1.1f - d) * 6;
+                        if (d < best && b.Team != a.Team && Mode != Trial.March &&
+                            Walls[Cell((p + b.Previous) * .5f)] == 0) { best = d; target = j; }
+                    }
+            a.Target = target;
+            V move = V.Zero;
+            if (target >= 0)
+            {
+                if (Tick >= a.Ready)
+                {
+                    if (a.Bow && Flying < Shots.Length)
+                        Shots[Flying++] = new Shot { Start = Tick, End = Tick + 10, From = p, To = Army[target].Previous, Target = target };
+                    else if (!a.Bow) damage[target] += 25;
+                    a.Ready = Tick + (a.Bow ? 36 : 18);
+                }
+            }
+            else
+            {
+                int[] d = distance[a.Team];
+                int dest = c;
+                foreach (int s in steps) if (d[c + s] < d[dest]) dest = c + s;
+                if (dest != c) move = Math.Abs(dest - c) == Width ? new V(0, Math.Sign(dest - c) * 3.6f) : V.Normalize(Center(dest) - p) * 3.6f;
+            }
+            V velocity = move + push + a.Velocity;
+            if (velocity.LengthSquared() > 400) velocity = V.Normalize(velocity) * 20;
+            V q = V.Clamp(p + velocity / Hz, new V(2.01f), new V(189.99f));
+            if (Walls[Cell(q)] == 0 && Walls[Cell(new V(p.X, q.Y))] == 0 && Walls[Cell(new V(q.X, p.Y))] == 0)
+                a.Position = q;
+            a.Velocity *= .87f;
+        }
+    }
+}

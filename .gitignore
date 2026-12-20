@@ -1,0 +1,12 @@
+Library/
+Temp/
+Logs/
+UserSettings/
+Builds/
+obj/
+bin/
+*.p12
+*.p8
+*.mobileprovision
+*.ulf
+.env

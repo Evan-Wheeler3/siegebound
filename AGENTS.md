@@ -1,0 +1,1 @@
+Run the Release simulation suite following README.md and review all 48 cases. Keep measured platform labels explicit. Validate Unity changes with Tools/ios.sh on a trusted licensed Mac. Record missing checks in PROJECT_STATUS.md. Keep generated caches, credentials and signed outputs out of Git. Do not advance phases on failed validation.

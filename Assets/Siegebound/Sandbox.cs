@@ -1,0 +1,228 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+using V = System.Numerics.Vector2;
+namespace Siegebound
+{
+    public sealed class Sandbox : MonoBehaviour
+    {
+        sealed class Batch
+        {
+            readonly Matrix4x4[] transforms = new Matrix4x4[500];
+            readonly Mesh mesh;
+            readonly RenderParams parameters;
+            int used;
+            public Batch(Mesh model, Material material)
+            {
+                mesh = model;
+                parameters = new RenderParams(material)
+                {
+                    shadowCastingMode = ShadowCastingMode.Off,
+                    receiveShadows = false,
+                    lightProbeUsage = LightProbeUsage.Off
+                };
+            }
+            public void Add(Vector3 p, float scale = 1, float yaw = 0, float tumble = 0)
+            {
+                transforms[used++] = Matrix4x4.TRS(p, Quaternion.Euler(tumble, yaw, 0), Vector3.one * scale);
+                if (used == transforms.Length) Flush();
+            }
+            public void Flush()
+            {
+                if (used != 0) Graphics.RenderMeshInstanced(parameters, mesh, 0, transforms, used);
+                used = 0;
+            }
+            public void Release() => Object.Destroy(mesh);
+        }
+
+        static Vector3 World(V v, float h = 0) => new Vector3(v.X, h, v.Y);
+        readonly Batch[] models = new Batch[12];
+        readonly int[] sizes = { 100, 500, 1000, 2500, 5000, 10000 };
+        Battle game;
+        Material mat;
+        Camera view;
+        Vector3 focus = new Vector3(96, 0, 96), last;
+        float distance = 92, yaw, lag, elapsed;
+        int frames;
+        double milliseconds;
+        string stats = "";
+        bool pause, aim, drag;
+        V mark = new V(96, 108);
+        readonly System.Diagnostics.Stopwatch watch = new System.Diagnostics.Stopwatch();
+        void Start()
+        {
+            Application.targetFrameRate = 60;
+            view = gameObject.AddComponent<Camera>();
+            view.backgroundColor = new Color(.62f, .78f, .82f);
+            view.clearFlags = CameraClearFlags.SolidColor;
+            view.fieldOfView = 50;
+            mat = new Material(Resources.Load<Shader>("Diorama")) { enableInstancing = true };
+            for (int i = 0; i < 4; i++) models[i] = new Batch(Sculpt.Guard(i % 2 == 0 ? 0x1979ad : 0xc93525, i >= 2), mat);
+            models[4] = new Batch(Sculpt.Meadow(), mat);
+            var wall = new Sculpt();
+            wall.Ring(0, 0, 0, 1.42f, 2.4f, 1.42f, 1, 0x888783, 4);
+            wall.Ring(0, 2.4f, 0, 1.45f, .3f, 1.45f, 1, 0xc8bda4, 4);
+            wall.Ring(0, 2.7f, 0, .77f, .7f, 1.4f, 1, 0xaba693, 4);
+            models[5] = new Batch(wall.Finish(), mat);
+            int[] palette = { 0xff6815, 0xffdf4c, 0x63595a, 0x513525, 0x587239 };
+            for (int i = 0; i < 5; i++)
+            {
+                var m = new Sculpt();
+                m.Ring(0, 0, 0, 1, i == 4 ? .018f : 1.7f, 1, i == 4 ? 1 : .35f, palette[i], 5);
+                models[6 + i] = new Batch(m.Finish(), mat);
+            }
+            var engine = new Sculpt();
+            for (int s = -1; s <= 1; s += 2)
+            {
+                engine.Ring(s, 0, 0, .46f, .74f, 2.7f, 1, 0x633c27, 4);
+                engine.Ring(s, .68f, 0, .31f, 2, .4f, 1, 0xa06a34, 4);
+            }
+            engine.Ring(0, 2, 0, .32f, .5f, 4, 1, 0x603921, 4);
+            engine.Ring(0, 2.5f, -2, .84f, .55f, .84f, 1.2f, 0xab763f);
+            models[11] = new Batch(engine.Finish(), mat);
+            ResetBattle(1000, Trial.Mixed);
+        }
+        void OnDestroy()
+        {
+            foreach (var batch in models) batch?.Release();
+            Destroy(mat);
+        }
+        void ResetBattle(int n, Trial mode)
+        {
+            game = new Battle(n, mode);
+            pause = aim = false; lag = elapsed = 0; frames = 0; milliseconds = 0; stats = "";
+        }
+        void Update()
+        {
+            CameraInput();
+            watch.Restart();
+            if (!pause) lag = Mathf.Min(.16f, lag + Time.unscaledDeltaTime);
+            while (lag >= .04f) { game.Step(); lag -= .04f; }
+            watch.Stop();
+            milliseconds += watch.Elapsed.TotalMilliseconds;
+            frames++; elapsed += Time.unscaledDeltaTime;
+            if (elapsed > .5f)
+            {
+                stats = $"{frames / elapsed:F0} fps   {milliseconds / frames:F2} ms sim/frame   {game.Alive} alive   {game.Flying} shots";
+                frames = 0; elapsed = 0; milliseconds = 0;
+            }
+            Draw();
+        }
+        float Scale => Mathf.Min(Screen.safeArea.width / 800, Screen.safeArea.height / 360);
+        void CameraInput()
+        {
+            Vector3 p = Input.mousePosition;
+            Rect safe = Screen.safeArea;
+            if (Input.touchCount >= 2)
+            {
+                drag = false;
+                Touch a = Input.GetTouch(0), b = Input.GetTouch(1);
+                Vector2 d = a.position - b.position, old = d - a.deltaPosition + b.deltaPosition;
+                distance *= old.magnitude / Mathf.Max(1, d.magnitude);
+                yaw -= Vector2.SignedAngle(old, d);
+            }
+            else
+            {
+                distance -= Input.mouseScrollDelta.y * 5;
+                if (Input.GetMouseButtonDown(0))
+                    drag = safe.Contains(p) && p.y > safe.yMin + 62 * Scale && p.y < safe.yMax - 60 * Scale;
+                if (drag && Input.GetMouseButton(0))
+                {
+                    if (aim)
+                    {
+                        var ray = view.ScreenPointToRay(p);
+                        if (new Plane(Vector3.up, 0).Raycast(ray, out float t))
+                        {
+                            var q = ray.GetPoint(t);
+                            mark = new V(q.x, q.z);
+                        }
+                    }
+                    else if (!Input.GetMouseButtonDown(0))
+                        focus += Quaternion.Euler(0, yaw, 0) * new Vector3(last.x - p.x, 0, last.y - p.y) * distance / Screen.height;
+                }
+                last = p;
+            }
+            focus.x = Mathf.Clamp(focus.x, 12, 180); focus.z = Mathf.Clamp(focus.z, 12, 180);
+            distance = Mathf.Clamp(distance, 9, 215);
+            view.transform.rotation = Quaternion.Euler(Mathf.Lerp(32, 68, distance / 160), yaw, 0);
+            view.transform.position = focus - view.transform.forward * distance;
+        }
+
+        void Draw()
+        {
+            float alpha = lag * 25;
+            models[4].Add(Vector3.zero);
+            models[11].Add(World(Battle.Engine));
+            for (int c = 0; c < Battle.Cells; c++) if (game.Walls[c] > 0) models[5].Add(World(Battle.Center(c)));
+            for (int i = 0; i < game.Army.Length; i++)
+            {
+                ref Soldier a = ref game.Army[i];
+                Vector3 p = World(V.Lerp(a.Previous, a.Position, alpha));
+                float rotation = a.Team * 180, spin = 0;
+                if (a.HP <= 0)
+                {
+                    float age = (game.Tick - a.Death + alpha) / 25;
+                    if (age > 1) continue;
+                    p += World(a.Velocity) * age * .6f;
+                    p.y = age * (1 - age) * a.Velocity.Length();
+                    spin = age * (a.Velocity.Length() > 1 ? 810 : 90);
+                }
+                else
+                {
+                    models[10].Add(p + new Vector3(.13f, .01f, .08f), .48f);
+                    if (a.Position != a.Previous) p.y = .08f * Mathf.Abs(Mathf.Sin(i + game.Tick * .42f));
+                    if (a.Target >= 0) spin = 15 * Mathf.Sin(i + game.Tick * .35f);
+                }
+                models[a.Team + (a.Bow ? 2 : 0)].Add(p, 1, rotation, spin);
+            }
+            for (int i = 0; i < game.Flying; i++)
+            {
+                Shot s = game.Shots[i];
+                float t = s.Progress(game.Tick);
+                bool fire = s.Target < 0;
+                Vector3 p = World(V.Lerp(s.From, s.To, t), 1 + t * (1 - t) * (fire ? 80 : 12));
+                models[fire ? 6 : 9].Add(p, fire ? 1 : .13f);
+                if (fire) models[7].Add(p + Vector3.up, .7f);
+            }
+            float ageFire = 3 - (game.BurnUntil - game.Tick - alpha) / 25;
+            if (ageFire < 3)
+            {
+                for (int i = 0; i < 120; i++)
+                {
+                    Vector3 dir = new Vector3(Mathf.Sin(i * 2.4f), 0, Mathf.Cos(i * 2.4f));
+                    float t = (ageFire + i * .179f) % 1;
+                    Vector3 p = World(game.Fire) + dir * (i % 7);
+                    models[6 + i % 2].Add(p + Vector3.up * t * 2, (1 - t) * 1.35f);
+                    if (i % 3 == 0) models[8].Add(p + new Vector3(t * 4, t * 9, 0), 1 - t * .65f);
+                    if (ageFire < 1) models[9].Add(World(game.Fire) + dir * ageFire * (i % 17) + Vector3.up * ageFire * (1 - ageFire) * (i % 31), .31f);
+                }
+            }
+            if (aim) for (int i = 0; i < 128; i++)
+                {
+                    V direction = new V(Mathf.Cos(i * Mathf.PI / 64), Mathf.Sin(i * Mathf.PI / 64));
+                    models[7].Add(World(mark + direction * Battle.Radius), .19f);
+                    models[7].Add(World(Battle.Engine + direction * 170), .45f);
+                }
+            foreach (var batch in models) batch.Flush();
+        }
+        void OnGUI()
+        {
+            Rect safe = Screen.safeArea;
+            float w = safe.width / Scale, h = safe.height / Scale;
+            GUI.matrix = Matrix4x4.TRS(new Vector3(safe.x, Screen.height - safe.yMax, 0), Quaternion.identity, Vector3.one * Scale);
+            GUI.Box(new Rect(0, 0, w, 54), "");
+            GUI.Label(new Rect(14, 12, 400, 32), "SIEGEBOUND   /   " + stats);
+            if (GUI.Button(new Rect(w - 360, 4, 116, 46), game.Mode + "  >"))
+                ResetBattle(game.Army.Length, (Trial)(((int)game.Mode + 1) % 8));
+            if (GUI.Button(new Rect(w - 238, 4, 110, 46), pause ? "Resume" : "Pause")) pause = !pause;
+            if (GUI.Button(new Rect(w - 122, 4, 116, 46), "Restart")) ResetBattle(game.Army.Length, game.Mode);
+            for (int i = 0; i < sizes.Length; i++)
+                if (GUI.Button(new Rect(i * 83, h - 54, 80, 50), sizes[i].ToString())) ResetBattle(sizes[i], game.Mode);
+            if (GUI.Button(new Rect(w - 282, h - 54, 130, 50), aim ? "Cancel" : "Aim catapult")) aim = !aim;
+            game.Automatic = !aim;
+            GUI.enabled = aim && game.Tick >= game.Ready && V.Distance(mark, Battle.Engine) <= 170 &&
+                mark.X >= 2 && mark.X <= 190 && mark.Y >= 2 && mark.Y <= 190;
+            if (GUI.Button(new Rect(w - 148, h - 54, 145, 50), game.Tick < game.Ready ? $"Reload {(game.Ready - game.Tick) / 25f:F1}s" : "Fire") && game.Launch(mark)) aim = false;
+            GUI.enabled = true;
+        }
+    }
+}
