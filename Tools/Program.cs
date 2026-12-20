@@ -4,6 +4,7 @@ using System.Numerics;
 using Siegebound;
 
 if (args.Length > 0 && args[0] == "trace") { Trace.Record(); return; }
+DefenderTests.Run();
 static void Check(bool ok, string name) { if (!ok) throw new Exception(name); }
 var river = new Battle(500, Trial.Mixed) { Automatic = false };
 int wet = 52 * Battle.Width + 48, bridge = 52 * Battle.Width + 42, east = 52 * Battle.Width + 55;

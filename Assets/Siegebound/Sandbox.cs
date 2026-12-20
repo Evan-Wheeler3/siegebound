@@ -3,7 +3,7 @@ using UnityEngine.Rendering;
 using V = System.Numerics.Vector2;
 namespace Siegebound
 {
-    public sealed class Sandbox : MonoBehaviour
+    public sealed partial class Sandbox : MonoBehaviour
     {
         sealed class Batch
         {
@@ -35,7 +35,7 @@ namespace Siegebound
         }
 
         Vector3 World(V v, float h = 0) => new Vector3(v.X, game.Height(v) + h, v.Y);
-        readonly Batch[] models = new Batch[17];
+        readonly Batch[] models = new Batch[20];
         readonly int[] sizes = { 100, 500, 1000, 2500, 5000, 10000 };
         Battle game;
         Material mat;
@@ -83,7 +83,10 @@ namespace Siegebound
             engine.Ring(0, 2, 0, .32f, .5f, 4, 1, 0x603921, 4);
             engine.Ring(0, 2.5f, -2, .84f, .55f, .84f, 1.2f, 0xab763f);
             models[11] = new Batch(engine.Finish(), mat);
-            ResetBattle(1000, Trial.Mixed);
+            models[17] = new Batch(Sculpt.Keep(), mat);
+            models[18] = new Batch(Sculpt.Marker(0x64e9c2), mat);
+            models[19] = new Batch(Sculpt.Marker(0xff5436), mat);
+            StartRun(true);
         }
         void OnDestroy()
         {
@@ -92,6 +95,7 @@ namespace Siegebound
         }
         void ResetBattle(int n, Trial mode)
         {
+            run = null;
             bool changed = game == null || game.Mode != mode;
             game = new Battle(n, mode);
             if (changed)
@@ -105,8 +109,30 @@ namespace Siegebound
         {
             CameraInput();
             watch.Restart();
-            if (!pause) lag = Mathf.Min(.16f, lag + Time.unscaledDeltaTime);
-            while (lag >= .04f) { game.Step(); lag -= .04f; }
+            if (!pause && (run == null || run.State == Phase.Assault)) lag = Mathf.Min(.16f, lag + Time.unscaledDeltaTime * speed);
+            while (lag >= .04f)
+            {
+                lag -= .04f;
+                if (run == null) game.Step();
+                else
+                {
+                    run.Step();
+                    if (run.State != Phase.Assault)
+                    {
+                        Checkpoint();
+                        Select(Order.Pan);
+                        lag = 0;
+                        speed = 1;
+                        if (run.Cleared > record)
+                        {
+                            record = run.Cleared;
+                            PlayerPrefs.SetInt("DefenderBestV1", record);
+                            PlayerPrefs.Save();
+                        }
+                        break;
+                    }
+                }
+            }
             watch.Stop();
             milliseconds += watch.Elapsed.TotalMilliseconds;
             frames++; elapsed += Time.unscaledDeltaTime;
@@ -120,11 +146,17 @@ namespace Siegebound
         float Scale => Mathf.Min(Screen.safeArea.width / 800, Screen.safeArea.height / 360);
         void CameraInput()
         {
-            Vector3 p = Input.mousePosition;
+            if (confirm || run?.State == Phase.Fallen) return;
+            bool finger = Input.touchCount == 1;
+            Touch touch = finger ? Input.GetTouch(0) : default;
+            if (finger && touch.phase == TouchPhase.Canceled) { CancelGesture(); return; }
+            Vector3 p = finger ? (Vector3)touch.position : Input.mousePosition;
+            bool down = finger ? touch.phase == TouchPhase.Began : Input.GetMouseButtonDown(0);
+            bool up = finger ? touch.phase == TouchPhase.Ended : Input.GetMouseButtonUp(0);
             Rect safe = Screen.safeArea;
             if (Input.touchCount >= 2)
             {
-                drag = false;
+                CancelGesture();
                 Touch a = Input.GetTouch(0), b = Input.GetTouch(1);
                 Vector2 d = a.position - b.position, old = d - a.deltaPosition + b.deltaPosition;
                 distance *= old.magnitude / Mathf.Max(1, d.magnitude);
@@ -133,11 +165,12 @@ namespace Siegebound
             else
             {
                 distance -= Input.mouseScrollDelta.y * 5;
-                if (Input.GetMouseButtonDown(0))
+                if (down)
                     drag = safe.Contains(p) && p.y > safe.yMin + 62 * Scale && p.y < safe.yMax - 60 * Scale;
-                if (drag && Input.GetMouseButton(0))
+                if (drag && down) firstCell = -1;
+                if (drag && (finger || Input.GetMouseButton(0) || up))
                 {
-                    if (aim)
+                    if (aim || (run != null && order != Order.Pan))
                     {
                         var ray = view.ScreenPointToRay(p);
                         if (new Plane(Vector3.up, 0).Raycast(ray, out float t))
@@ -158,11 +191,26 @@ namespace Siegebound
                             }
                             var q = ray.GetPoint(t);
                             mark = new V(q.x, q.z);
+                            if (run != null && run.State == Phase.Planning)
+                            {
+                                bool release = up;
+                                if (mark.X < 0 || mark.X >= 192 || mark.Y < 0 || mark.Y >= 192 ||
+                                    !safe.Contains(p) || p.y <= safe.yMin + 62 * Scale || p.y >= safe.yMax - 60 * Scale)
+                                    CancelGesture();
+                                else
+                                {
+                                    int cell = Battle.Cell(mark);
+                                    if (firstCell < 0) firstCell = cell;
+                                    valid = run.Plan(order, firstCell, cell, release);
+                                    if (release && valid && run.Selected < 0) Checkpoint();
+                                }
+                            }
                         }
                     }
-                    else if (!Input.GetMouseButtonDown(0))
+                    else if (!down)
                         focus += Quaternion.Euler(0, yaw, 0) * new Vector3(last.x - p.x, 0, last.y - p.y) * distance / Screen.height;
                 }
+                if (up) { drag = false; firstCell = -1; }
                 last = p;
             }
             focus.x = Mathf.Clamp(focus.x, 12, 180); focus.z = Mathf.Clamp(focus.z, 12, 180);
@@ -174,7 +222,18 @@ namespace Siegebound
 
         void Draw()
         {
-            float alpha = lag * 25;
+            float alpha = run != null && run.State != Phase.Assault ? 1 : lag * 25;
+            if (run != null)
+            {
+                models[17].Add(World(Battle.Center(Defender.Keep)));
+                if (run.Selected >= 0) models[18].Add(World(game.Army[run.Selected].Position));
+                if (drag && order != Order.Pan)
+                    for (int i = 0; i < run.Length; i++)
+                    {
+                        int cell = run.Preview[i];
+                        models[valid ? 18 : 19].Add(World(Battle.Center(cell), game.Walls[cell] > 0 ? 5.3f : .12f));
+                    }
+            }
             models[4].Add(Vector3.zero);
             models[11].Add(World(Battle.Engine));
             models[16]?.Add(Vector3.zero);
@@ -186,9 +245,10 @@ namespace Siegebound
                 int model = game.Walls[c] == 0 ? 15 : original == 240 ? (damaged ? 14 : 13) : (damaged ? 12 : 5);
                 models[model].Add(World(Battle.Center(c)));
             }
-            for (int i = 0; i < game.Army.Length; i++)
+            for (int i = 0; i < game.Used; i++)
             {
                 ref Soldier a = ref game.Army[i];
+                if (a.HP <= 0 && (a.Death == 0 || game.Tick - a.Death > 25)) continue;
                 Vector3 p = World(V.Lerp(a.Previous, a.Position, alpha));
                 float rotation = a.Team * 180, spin = 0;
                 if (a.HP <= 0)
@@ -243,8 +303,10 @@ namespace Siegebound
             Rect safe = Screen.safeArea;
             float w = safe.width / Scale, h = safe.height / Scale;
             GUI.matrix = Matrix4x4.TRS(new Vector3(safe.x, Screen.height - safe.yMax, 0), Quaternion.identity, Vector3.one * Scale);
+            if (run != null) { DefenderHud(w, h); return; }
             GUI.Box(new Rect(0, 0, w, 54), "");
-            GUI.Label(new Rect(14, 12, 400, 32), "SIEGEBOUND   /   " + stats);
+            if (GUI.Button(new Rect(0, 4, 96, 46), "Defender")) { StartRun(true); return; }
+            GUI.Label(new Rect(104, 12, 334, 32), stats);
             if (GUI.Button(new Rect(w - 360, 4, 116, 46), game.Mode + "  >"))
                 ResetBattle(game.Army.Length, (Trial)(((int)game.Mode + 1) % 8));
             if (GUI.Button(new Rect(w - 238, 4, 110, 46), pause ? "Resume" : "Pause")) pause = !pause;

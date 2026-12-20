@@ -21,8 +21,20 @@ jobs:
           name: headless
           path: results.csv
           retention-days: 7
+  iphone-api:
+    runs-on: ubuntu-latest
+    if: github.event.repository.private == false || vars.ENABLE_LINUX_CI == 'true'
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: Tools/check-iphone.sh
   ios:
-    needs: simulation
+    needs: [simulation, iphone-api]
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: [self-hosted, macOS, siegebound]
     timeout-minutes: 90

@@ -24,6 +24,7 @@ namespace Siegebound
         public const float Radius = 8;
         public static readonly V Engine = new V(96, 24);
         public readonly Soldier[] Army;
+        public int Used { get; internal set; }
         public readonly Shot[] Shots = new Shot[8192];
         public readonly Ground[] Land = new Ground[Cells];
         public readonly int[] Original = new int[Cells];
@@ -43,14 +44,20 @@ namespace Siegebound
         public static V Center(int c) => new V(2 * (c % Width) + 1, 2 * (c / Width) + 1);
         public int Cost(int team, int c) => distance[team][c];
 
-        public Battle(int count, Trial mode)
+        internal int Power;
+        readonly bool defense;
+        bool broken;
+        public Battle(int count, Trial mode, bool defender = false)
         {
             if (count < 2 || count > 10000 || count % 2 != 0) throw new ArgumentOutOfRangeException();
             Mode = mode;
+            defense = defender;
+            if (defense) { count = Defender.Slots + 5000; Automatic = false; }
+            Used = defense ? Defender.Slots : count;
             Army = new Soldier[count]; next = new int[count]; damage = new int[count];
-            Alive = count;
+            Alive = defense ? 0 : count;
             int cols = (int)Math.Ceiling(Math.Sqrt(count * .8));
-            for (int i = 0; i < count; i++)
+            for (int i = 0; !defense && i < count; i++)
             {
                 int t = i % 2, slot = i / 2;
                 float gap = mode == Trial.Melee ? .65f : mode == Trial.Volley ? 4 : mode == Trial.Mixed ? 15 : 11;
@@ -70,6 +77,12 @@ namespace Siegebound
                 for (int x = 1; x < Width - 1; x++)
                     if (mode == Trial.Breach || Math.Abs(x - 48) > (mode == Trial.Mixed ? 3 : 2))
                         Walls[48 * Width + x] = Math.Abs(x - 48) % 12 == 4 && mode == Trial.Mixed ? 240 : 120;
+            if (defense)
+            {
+                Array.Clear(Walls, 0, Cells);
+                for (int x = 39; x <= 57; x++)
+                    if (Math.Abs(x - 48) >= 4) Walls[48 * Width + x] = x == 44 || x == 52 ? 240 : 120;
+            }
             Array.Copy(Walls, Original, Cells);
             if (mode == Trial.Mixed)
                 for (int c = 0; c < Cells; c++)
@@ -98,11 +111,17 @@ namespace Siegebound
                 int[] d = distance[t];
                 int end = 0;
                 for (int c = 0; c < Cells; c++) d[c] = int.MaxValue;
-                for (int x = 1; x < Width - 1; x++)
+                if (defense)
                 {
-                    int c = (t == 0 ? 91 : 4) * Width + x;
-                    if (!Blocked(c)) { d[c] = 0; queued[c] = true; queue[end++] = c; }
+                    d[Defender.Keep] = 0;
+                    queued[Defender.Keep] = true;
+                    queue[end++] = Defender.Keep;
                 }
+                else for (int x = 1; x < Width - 1; x++)
+                    {
+                        int c = (t == 0 ? 91 : 4) * Width + x;
+                        if (!Blocked(c)) { d[c] = 0; queued[c] = true; queue[end++] = c; }
+                    }
                 for (int k = 0; k < end; k++)
                 {
                     int c = queue[k % Cells];
@@ -111,8 +130,8 @@ namespace Siegebound
                     {
                         int n = c + s;
                         if (n < Width || n >= Cells - Width || n % Width == 0 || n % Width == Width - 1 ||
-                           Blocked(n)) continue;
-                        int cost = d[c] + effort[n];
+                           Land[n] == Ground.Water || (!defense && Walls[n] != 0)) continue;
+                        int cost = d[c] + effort[n] + (defense ? Walls[n] : 0);
                         if (cost >= d[n]) continue;
                         d[n] = cost;
                         if (queued[n]) continue;
@@ -143,7 +162,7 @@ namespace Siegebound
                     if (Walls[c] == 0) { Breaches++; dirty = true; }
                 }
             if (dirty) Rebuild();
-            for (int i = 0; i < Army.Length; i++)
+            for (int i = 0; i < Used; i++)
             {
                 ref Soldier a = ref Army[i];
                 V v = a.Position - p;
@@ -156,7 +175,7 @@ namespace Siegebound
         public void Step()
         {
             Tick++;
-            Array.Clear(damage, 0, damage.Length);
+            Array.Clear(damage, 0, Used);
             if (Automatic && Mode == Trial.Breach) Launch(new V(97, 97));
             if (Automatic && Mode == Trial.Mixed) Launch(new V(85, 97));
             if (Automatic && Mode == Trial.Siege) Launch(new V(96, 108));
@@ -165,11 +184,11 @@ namespace Siegebound
                 Shot s = Shots[k];
                 if (Tick < s.End) continue;
                 if (s.Target < 0) Impact(s.To);
-                else if (V.DistanceSquared(Army[s.Target].Position, s.To) < 4) damage[s.Target] += 34;
+                else if (V.DistanceSquared(Army[s.Target].Position, s.To) < 4) damage[s.Target] += 34 + (Army[s.Target].Team == 1 ? Power * 5 : 0);
                 Shots[k] = Shots[--Flying];
             }
             Array.Clear(head, 0, Cells);
-            for (int i = 0; i < Army.Length; i++)
+            for (int i = 0; i < Used; i++)
             {
                 ref Soldier a = ref Army[i];
                 if (a.HP <= 0) continue;
@@ -178,9 +197,10 @@ namespace Siegebound
                 next[i] = head[c]; head[c] = i + 1;
                 if (Tick < BurnUntil && Tick % 5 == 0 && V.DistanceSquared(a.Position, Fire) < 25) damage[i] += 6;
             }
-            for (int i = 0; i < Army.Length; i++)
+            for (int i = 0; i < Used; i++)
                 if (Army[i].HP > 0 && Mode != Trial.Idle) Act(i);
-            for (int i = 0; i < Army.Length; i++)
+            if (broken) { Rebuild(); broken = false; }
+            for (int i = 0; i < Used; i++)
             {
                 ref Soldier a = ref Army[i];
                 if (a.HP > 0 && (a.HP -= damage[i]) <= 0) { Alive--; a.Death = Tick; }
@@ -224,26 +244,42 @@ namespace Siegebound
                 {
                     if (a.Bow && Flying < Shots.Length)
                         Shots[Flying++] = new Shot { Start = Tick, End = Tick + 10, From = p, To = Army[target].Previous, Target = target };
-                    else if (!a.Bow) damage[target] += 25;
+                    else if (!a.Bow) damage[target] += 25 + (a.Team == 0 ? Power * 4 : 0);
                     a.Ready = Tick + (a.Bow ? 36 : 18);
                 }
             }
-            else
+            else if (!defense || a.Team != 0)
             {
                 int[] d = distance[a.Team];
                 int dest = c;
                 foreach (int s in steps) if (d[c + s] < d[dest]) dest = c + s;
-                if (dest != c)
+                if (defense && Walls[dest] > 0)
                 {
-                    // Keep ranks advancing while they converge, even when a road to
-                    // the side makes a lateral step slightly cheaper.
-                    int forward = a.Team == 0 ? Width : -Width;
-                    int side = d[c - 1] < d[c + 1] ? -1 : 1;
-                    if (d[c + forward] < d[c] && d[c + side] < d[c])
-                        move = V.Normalize(new V(side * .42f, Math.Sign(forward)));
+                    if (Tick >= a.Ready)
+                    {
+                        Walls[dest] = Math.Max(0, Walls[dest] - 20);
+                        broken |= Walls[dest] == 0;
+                        a.Ready = Tick + 18;
+                    }
+                }
+                else if (dest != c)
+                {
+                    if (defense)
+                    {
+                        move = V.Normalize(Center(dest) - p) * Speed(c);
+                    }
                     else
-                        move = Math.Abs(dest - c) == Width ? new V(0, Math.Sign(dest - c)) : V.Normalize(Center(dest) - p);
-                    move *= Speed(c);
+                    {
+                        // Keep ranks advancing while they converge, even when a road to
+                        // the side makes a lateral step slightly cheaper.
+                        int forward = a.Team == 0 ? Width : -Width;
+                        int side = d[c - 1] < d[c + 1] ? -1 : 1;
+                        if (d[c + forward] < d[c] && d[c + side] < d[c])
+                            move = V.Normalize(new V(side * .42f, Math.Sign(forward)));
+                        else
+                            move = Math.Abs(dest - c) == Width ? new V(0, Math.Sign(dest - c)) : V.Normalize(Center(dest) - p);
+                        move *= Speed(c);
+                    }
                 }
             }
             // Smooth steering independently from the short-lived blast impulse.

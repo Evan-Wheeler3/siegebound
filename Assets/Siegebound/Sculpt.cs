@@ -149,6 +149,42 @@ namespace Siegebound
             return m.Finish();
         }
 
+        public static Mesh Marker(int color)
+        {
+            var m = new Sculpt();
+            for (int sign = -1; sign <= 1; sign += 2)
+            {
+                m.Block(sign * .89f, .08f, 0, .16f, .16f, 1.95f, color);
+                m.Block(0, .08f, sign * .89f, 1.95f, .16f, .16f, color);
+            }
+            return m.Finish();
+        }
+
+        public static Mesh Keep()
+        {
+            var m = new Sculpt();
+            m.Block(0, 0, 0, 5, 3.9f, 4, 0xc4b595);
+            m.Block(0, 3.9f, 0, 5.3f, .4f, 4.3f, 0xf5d48c);
+            m.Ring(0, 4.3f, 0, 4.1f, 3, 3.4f, .26f, 0x284566, 4);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                m.Block(0, 0, side * 2, 1.6f, 2.7f, .16f, 0x694023);
+                m.Block(0, 2.65f, side * 2, 1.7f, .18f, .3f, 0xffc750);
+                for (int corner = -1; corner <= 1; corner += 2)
+                {
+                    float x = side * 2.15f, z = corner * 1.7f;
+                    m.Ring(x, 0, z, 1, 5, 1, .92f, 0xb2a28f, 8);
+                    m.Ring(x, 5, z, 1.18f, .5f, 1.18f, 1, 0xf8cf77, 8);
+                    m.Ring(x, 5.5f, z, 1.27f, 2.4f, 1.27f, 0, 0x194467, 8);
+                    m.Ring(x, 7.8f, z, .16f, .55f, .16f, 0, 0xffc31e);
+                }
+            }
+            m.Ring(0, 7, 0, .1f, 4, .1f, 1, 0x8f5624);
+            m.Block(1.25f, 9, 0, 2.5f, 1.9f, .1f, 0xffba24);
+            m.Block(1.2f, 9, 0, .4f, 1.9f, .14f, 0xffffae);
+            return m.Finish();
+        }
+
         public static Mesh Meadow()
         {
             var m = new Sculpt();

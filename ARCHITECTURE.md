@@ -7,3 +7,9 @@ Two 96 × 96 weighted distance maps serve opposite deployment lines. Solid cells
 The CPU reference uses System.Numerics and a single thread for reproducible testing outside Unity. Entities and Burst are pinned but inactive. Preserve this baseline while moving read-only queries to Burst jobs with separate intent buffers and a deterministic reduction. Check slot-level outcomes before replacing it. No cross-platform determinism claim.
 
 Sandbox builds low-poly vertex-colored meshes and submits up to 500 matrices per instanced batch. One component drives the full field. Pooled matrix buffers serve fire, debris, smoke and shadows. Shader lighting is stylized and static. No per-soldier GameObjects. Test variant retention and actual draw calls on Metal.
+
+## Defender
+
+Defender owns gold, deployment, damage upgrades and phase transitions. Its Battle reuses the Mixed terrain. Only the active slot prefix is processed. The first 128 slots belong to persistent defenders. Attackers fill up to 5,000 further slots. The distance field charges for attacking walls, forbids water and points toward the keep. A chosen wall is hit from the adjacent cell until destruction triggers a reflood. Towers fire elevated arrows automatically. Infantry hold position while hostile units close.
+
+The local version-one checkpoint stores gold, wave, level, kills, wall cells, health and surviving troop slots. The writer flushes a temporary file then replaces the primary and retains the previous generation. Restore checks identifiers, bounds and record completeness. Attack timers and impulses reset between waves. Only settled planning state is persisted.

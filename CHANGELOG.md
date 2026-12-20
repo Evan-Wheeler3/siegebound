@@ -1,3 +1,7 @@
+# Defender on iPhone
+
+Added a native planning and combat loop, touch placement, a gold-bannered keep, attackable fortifications, surviving troops, checkpoint recovery and ARM64 Unity API validation. Sandbox access moved to Lab.
+
 # Twin Bridges
 
 Replaced the ford with a second bridge. Added slope costs, shared terrain heights, damped crowd steering, contact constraints, subpixel replay sprites and bridge closure tests.

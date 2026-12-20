@@ -32,6 +32,7 @@ namespace Siegebound
             settings.ApplyModifiedPropertiesWithoutUndo();
             QualitySettings.renderPipeline = pipeline;
             PlayerSettings.productName = "SIEGEBOUND";
+            PlayerSettings.iOS.targetDevice = iOSTargetDevice.iPhoneOnly;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
             PlayerSettings.allowedAutorotateToPortrait = false;
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;

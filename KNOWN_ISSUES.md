@@ -4,3 +4,9 @@
 - No Jobs/ECS acceleration yet. Congestion raises local query cost. Units can stall and groups can pass isolated enemies. Bow visibility samples the launch line at subcell intervals. Arrows in flight do not retarget or recheck cover. March uses fixed ranks without tactical commands. Ordered collision resolution can favor earlier slots. Top-down projection can still obscure units in adjacent ranks. The 10,000-unit mixed simulation exceeded the 40 ms tick budget at P99 on Linux. Towers are passive obstacles with no garrison. No wall-top navigation or localized field repair.
 - Static engine model, basic bob and tilt, opaque particles, ground shadow discs and diagnostic IMGUI require art and profiling passes. Limited camera controls. No sound or haptics. Runtime statistics cover a subset of the target counters. No native playback or frame capture has been verified.
 - Pin transitive packages after verified Unity resolution. Confirm editor patch, Xcode compatibility, actual runner capacity and signing access before distribution.
+
+## Defender slice
+
+- The HUD uses Unity IMGUI. Readability, touch precision, rendering cost and iOS file replacement require device checks. A radius around the keep represents capture. Troops have local combat and hold orders. No automatic reinforcement or wall-top orders yet.
+- Milestone rewards, permanent unlocks, sound and final art are pending. The forge currently has four damage tiers. Balance is provisional. The checkpoint restarts an interrupted wave and cannot resume a projectile in flight.
+- The automatic iPhone API build excludes the Unity editor, shader compiler, native linker and signing. It cannot produce an installable app.

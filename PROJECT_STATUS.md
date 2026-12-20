@@ -1,6 +1,13 @@
-# Phase gates
+# Native iPhone status
 
-- Phase 0 is unverified. Local Git, package pins, CI definition, generation and build scripts exist. The project targets public GitHub hosting. Unity import and signed builds remain pending.
-- Phase 1 is unverified. The shared simulation compiled and ran on Linux. All 48 scenarios ran repeatedly. The recording is a separate offline visualization of captured simulation state. Unity rendering, gesture handling, shader compilation, Edit Mode, Play Mode, Xcode and device testing are outstanding.
-- River Gate now uses two bridges, impassable water, six hills and infantry spacing checks. It extends the Phase 1 Mixed fixture. Two Linux runs agreed on final counts for all 48 workloads. The C# syntax check covers Unity sources, but the new 3D meshes have not been compiled or rendered in Unity.
-- Further phases are on hold until the sandbox is validated. See KNOWN_ISSUES.md.
+Defender is the default Unity scene mode. The iOS export targets iPhone only, landscape, Metal, ARM64 and IL2CPP. The user requested the playable loop while the original phase gates remain open. This is an unverified integration slice. No phase has been signed off.
+
+## Executed
+
+- The .NET 8 Linux regression suite exercised construction, recruitment, movement orders, repair, upgrade costs, cooldowns, defenses, keep capture, wall breaches and checkpoint recovery. A scripted run held three waves before falling on the fourth.
+- All 48 sandbox endpoints matched the previous counts for spawned troops, survivors, projectiles and breaches.
+- Player scripts compiled with the Unity 6000.0.85f2 iOS Releasearm64 managed assemblies and .NET Standard 2.1. This covers Unity-facing C# types. Editor scripts passed syntax checking only.
+
+## Remaining
+
+Unity editor import, URP/shader compilation, Unity Edit and Play Mode tests, IL2CPP export, Xcode, Apple signing, TestFlight and physical phone checks remain unverified. This Linux environment lacks a licensed editor, Xcode and Apple signing access. The GitHub integration returned 403 when listing Mac runners or secret names. No installation package was created. See BUILD_GUIDE.md.
