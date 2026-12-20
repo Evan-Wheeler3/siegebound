@@ -22,7 +22,8 @@ namespace Siegebound
         public int UpgradeCost => 150 + Level * 75;
         public int Archers { get; private set; }
         public int Guards => Friends - Archers;
-        int deployed;
+        int deployed, nextRank, waiting;
+        readonly Soldier[] reserve = new Soldier[Slots];
         public string Message { get; private set; } = "Defend the gold keep. Build south of the river.";
         public readonly int[] Preview = new int[Battle.Width];
         public int Length { get; private set; }
@@ -46,43 +47,61 @@ namespace Siegebound
 
         public bool Recruit(Order action)
         {
-            if (State != Phase.Planning || (action != Order.Guard && action != Order.Archer)) return false;
+            if (State == Phase.Fallen || (action != Order.Guard && action != Order.Archer)) return false;
             Cancel();
             bool bow = action == Order.Archer;
             int cost = bow ? ArcherCost : GuardCost;
-            int slot = Array.FindIndex(Field.Army, 0, Slots, s => s.HP <= 0);
+            int slot = -1;
+            for (int i = 0; i < Slots; i++)
+                if (Field.Army[i].HP <= 0 && reserve[i].HP <= 0) { slot = i; break; }
             if (slot < 0) return Fail("Garrison full.");
             if (Gold < cost) return Fail("Not enough gold.");
             Gold -= cost;
             Enlist(slot, bow, 100);
+            if (State == Phase.Assault)
+            {
+                deployed++;
+                Queue(slot);
+                Message = $"{action} recruited · {waiting} at the gate";
+                return true;
+            }
             Message = $"+1 {action} · {Guards} guards and {Archers} archers ready";
             return true;
         }
 
-        void Muster()
+        void Queue(int slot)
         {
-            // Fill ranks from the keep toward the river, skipping player masonry.
-            // Four distinct positions per two-metre tile, guards in the front ranks.
-            int rank = 0;
-            for (int pass = 0; pass < 2; pass++)
+            reserve[slot] = Field.Army[slot];
+            Field.Army[slot] = default;
+            waiting++;
+        }
+
+        // Keep reserves outside the combat grid. Release two files through the north door.
+        void March()
+        {
+            if (waiting == 0 || Field.Tick < nextRank) return;
+            nextRank = Field.Tick + 10;
+            for (int file = 0; file < 2 && waiting > 0; file++)
+            {
+                V door = new V(96.5f + file, 73.55f);
+                bool clear = Field.Fits(door);
+                for (int j = 0; clear && j < Field.Used; j++)
+                    if (Field.Army[j].HP > 0 && V.DistanceSquared(door, Field.Army[j].Position) < Battle.Diameter * Battle.Diameter)
+                        clear = false;
+                if (!clear) continue;
+                int slot = -1;
                 for (int i = 0; i < Slots; i++)
                 {
-                    ref Soldier a = ref Field.Army[i];
-                    if (a.HP <= 0 || a.Bow != (pass == 0)) continue;
-                    V point;
-                    do
-                    {
-                        int file = rank % 10;
-                        int offset = (file % 2 == 0 ? 1 : -1) * ((file + 1) / 2);
-                        int row = rank / 10;
-                        // Overflow uses the permanently clear approach south of the build zone.
-                        float z = row < 20 ? 75.5f + row : 63.5f - (row - 20);
-                        point = new V(97.5f + offset, z);
-                        rank++;
-                    } while (!Field.Fits(point));
-                    a = new Soldier { HP = a.HP, Bow = a.Bow, Target = -1, Position = point, Previous = point };
+                    if (reserve[i].HP <= 0) continue;
+                    slot = i;
+                    if (!reserve[i].Bow) break;
                 }
-            deployed = Friends;
+                Soldier a = reserve[slot];
+                Field.Army[slot] = new Soldier { HP = a.HP, Bow = a.Bow, Target = -1, Position = door, Previous = door };
+                reserve[slot] = default;
+                waiting--;
+                Field.Alive++;
+            }
         }
 
         bool Fail(string reason) { Message = reason; return false; }
@@ -152,7 +171,10 @@ namespace Siegebound
         {
             if (State != Phase.Planning) return;
             Cancel();
-            Muster();
+            deployed = Friends;
+            nextRank = Field.Tick;
+            for (int i = 0; i < Slots; i++)
+                if (Field.Army[i].HP > 0) Queue(i);
             Enemies = Incoming;
             towerCount = 0;
             for (int c = 0; c < Battle.Cells; c++)
@@ -178,7 +200,8 @@ namespace Siegebound
                 };
             }
             Field.Used = Slots + Enemies;
-            Field.Alive = Friends + Enemies;
+            Field.Alive = Enemies;
+            March();
             Field.Rally();
             State = Phase.Assault;
             Message = "Stop the red army before it reaches the keep.";
@@ -215,6 +238,7 @@ namespace Siegebound
         public void Step()
         {
             if (State != Phase.Assault) return;
+            March();
             if (Field.Tick % 23 == 0) TowerVolley();
             if (Field.Tick % 12 == 0 && Friends > 0) Field.Rally();
             Field.Step();
@@ -230,10 +254,10 @@ namespace Siegebound
             Kills += Enemies - reds;
             Gold += (Enemies - reds) * 2;
             Enemies = reds;
-            Friends = Field.Alive - reds;
+            Friends = Field.Alive - reds + waiting;
             Archers = 0;
             for (int i = 0; i < Slots; i++)
-                if (Field.Army[i].HP > 0 && Field.Army[i].Bow) Archers++;
+                if ((Field.Army[i].HP > 0 && Field.Army[i].Bow) || (reserve[i].HP > 0 && reserve[i].Bow)) Archers++;
             if (captured) { State = Phase.Fallen; Message = "The keep has fallen."; return; }
             if (reds != 0 || Field.Flying != 0 || Field.Tick < Field.BurnUntil) return;
             int bonus = 120 + Wave * 15;
@@ -244,6 +268,7 @@ namespace Siegebound
             for (int i = 0; i < Slots; i++)
             {
                 ref Soldier a = ref Field.Army[i];
+                if (reserve[i].HP > 0) { a = reserve[i]; reserve[i] = default; waiting--; }
                 a = a.HP > 0 ? new Soldier { HP = a.HP, Bow = a.Bow, Target = -1 } : default;
             }
             Field.Alive = Field.Used = 0;

@@ -81,15 +81,22 @@ async function boot(){
    }else tool(mode===i?0:i)
   })
  }
+ for(const i of [3,4]){
+  const b=button('assault','send'+i,labels[i]+' <em>'+costs[i]+'</em>',()=>{
+   if(F.Recruit(i))tone(330,520,.13)
+   refresh();notify(F.Message(),1400)
+  })
+  $('assault').insertBefore(b,$('aim'))
+ }
  const begin=button('planning','begin','Begin wave',()=>{
   save();undo.length=0;F.Begin();speed=1;paused=false;lag=0;tool(0)
-  tone(140,260,.7,.18);notify(state[3]+' deployed · Aim the catapult at the bridges.')
+  tone(140,260,.7,.18);notify(state[3]+' marching out · Tap + Guard or + Bow to reinforce.')
  })
  begin.className='primary'
  $('home').innerHTML=icon('M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0')
  $('menu').innerHTML=icon('M3 5h18M3 12h18M3 19h18')
  $('home').onclick=()=>{world.center();dirty=true}
- $('help').onclick=()=>modal('Defend the gold keep','Build on flat ground south of the river. Drag walls and tap to place towers. Each tap on + Guard or + Bow recruits one soldier. They deploy automatically each wave. Survivors keep their health. Replace losses between waves. Forge strengthens attacks. When the wave starts, red troops can breach walls. Aim ahead of them and allow 1.2 seconds for the shot. Drag to pan, pinch to zoom, twist to turn. The menu includes undo and restart.',[['Got it',close]])
+ $('help').onclick=()=>modal('Defend the gold keep','Build on flat ground south of the river. Drag walls and tap to place towers. Each tap on + Guard or + Bow recruits one soldier. They deploy automatically each wave. Survivors keep their health. Recruit during battle to send reinforcements from the keep. Forge strengthens attacks. When the wave starts, red troops can breach walls. Aim ahead of them and allow 1.2 seconds for the shot. Drag to pan, pinch to zoom, twist to turn. The menu includes undo and restart.',[['Got it',close]])
  $('menu').onclick=menu
  function close(){$('curtain').hidden=true;last=performance.now();dirty=true}
  function restart(){
@@ -113,7 +120,8 @@ async function boot(){
   state=F.Read();dirty=true
   const s=state
   $('planning').hidden=!!s[0];$('assault').hidden=!s[0]
-  $('phase').textContent=s[0]?'Assault':'Planning'
+  const waiting=s[3]+s[4]-s[20]
+  $('phase').textContent=s[0]?(waiting>0?waiting+' queued':'Assault'):'Planning'
   $('wave').textContent='Wave '+s[1];$('cash').textContent=s[2].toLocaleString()
   $('friends').textContent=s[3];$('reds').textContent=s[0]?s[4]:s[5]
   $('threat').textContent=s[0]?'Enemies':'Incoming'

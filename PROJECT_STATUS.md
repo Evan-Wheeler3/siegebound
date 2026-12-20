@@ -1,5 +1,7 @@
 # Browser Defender
 
+Troops march through the keep door two at a time as space clears. During assaults the web controls buy additional guards or archers at normal prices. Allies includes queued troops. Linux Release tests and all 48 benchmark endpoint comparisons passed. Local mobile-sized WebKit verified purchases and queue drainage. Unity and physical iPhone remain unverified.
+
 The roster update removes manual troop placement and preserves wounded survivors across waves. Previous saves import their troop health and classes. Native Unity and physical phone checks for this update remain outstanding.
 
 The primary playable build is the web app in docs, ready for static hosting. It runs the existing C# rules via .NET WebAssembly, with an independent WebGL renderer and touch interface. The prior replay is at replay.html.
