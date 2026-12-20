@@ -6,10 +6,17 @@ using Siegebound;
 if (args.Length > 0 && args[0] == "trace") { Trace.Record(); return; }
 static void Check(bool ok, string name) { if (!ok) throw new Exception(name); }
 var river = new Battle(500, Trial.Mixed) { Automatic = false };
-int wet = 52 * Battle.Width + 48, bridge = 52 * Battle.Width + 42, ford = 52 * Battle.Width + 55;
+int wet = 52 * Battle.Width + 48, bridge = 52 * Battle.Width + 42, east = 52 * Battle.Width + 55;
 Check(river.Blocked(wet) && river.Cost(0, wet) == int.MaxValue, "water");
-Check(river.Speed(bridge) > river.Speed(ford) && river.Speed(ford) > 0, "crossing speeds");
-Check(river.Cost(0, bridge) < int.MaxValue && river.Cost(1, ford) < int.MaxValue, "two crossings");
+Check(river.Speed(bridge) == river.Speed(east) && river.Speed(east) > 0, "crossing speeds");
+Check(river.Cost(0, bridge) < int.MaxValue && river.Cost(1, east) < int.MaxValue, "two crossings");
+Check(river.Height(new Vector2(67, 79)) > 5 && river.Speed(Battle.Cell(new Vector2(73, 79))) < 3.6f, "hill grade");
+var cut = new Battle(100, Trial.Mixed);
+for (int c = 0; c < Battle.Cells; c++)
+    if (cut.Land[c] == Ground.Bridge) cut.Land[c] = Ground.Water;
+cut.Rebuild();
+Check(cut.Cost(0, Battle.Cell(new Vector2(97, 80))) == int.MaxValue &&
+      cut.Cost(1, Battle.Cell(new Vector2(97, 120))) == int.MaxValue, "no crossing without bridges");
 int tower = 48 * Battle.Width + 44;
 Check(river.Launch(Battle.Center(tower)), "target tower");
 for (int i = 0; i < 30; i++) river.Step();
@@ -19,19 +26,32 @@ Check(river.Launch(Battle.Center(tower)), "second shot");
 for (int i = 0; i < 30; i++) river.Step();
 Check(!river.Blocked(tower) && river.Cost(0, tower) < int.MaxValue, "tower breach");
 var crossing = new Battle(2500, Trial.Mixed) { Automatic = false };
-bool usedBridge = false, usedFord = false;
+bool usedBridge = false, usedEast = false;
+var slots = new int[Battle.Cells];
+var links = new int[crossing.Army.Length];
+int crossed = 0;
 for (int tick = 0; tick < 220; tick++)
 {
     crossing.Step();
-    foreach (var soldier in crossing.Army)
+    Array.Clear(slots);
+    for (int index = 0; index < crossing.Army.Length; index++)
     {
+        var soldier = crossing.Army[index];
+        if (soldier.HP <= 0) continue;
         int cell = Battle.Cell(soldier.Position);
-        Check(!crossing.Blocked(cell), "river or wall collision");
-        usedBridge |= crossing.Land[cell] == Ground.Bridge;
-        usedFord |= crossing.Land[cell] == Ground.Ford;
+        Check(crossing.Fits(soldier.Position), "river or wall collision");
+        if (soldier.Team == 1 && soldier.Position.Y < 100) crossed++;
+        for (int row = -1; row <= 1; row++)
+            for (int dx = -1; dx <= 1; dx++)
+                for (int other = slots[cell + row * Battle.Width + dx] - 1; other >= 0; other = links[other] - 1)
+                    Check(Vector2.Distance(soldier.Position, crossing.Army[other].Position) >= Battle.Diameter - .001f, "crowd overlap");
+        links[index] = slots[cell];
+        slots[cell] = index + 1;
+        usedBridge |= crossing.Land[cell] == Ground.Bridge && cell % Battle.Width < 48;
+        usedEast |= crossing.Land[cell] == Ground.Bridge && cell % Battle.Width > 48;
     }
 }
-Check(usedBridge && usedFord, "both crossings used under load");
+Check(usedBridge && usedEast && crossed > 0, "both crossings used under load");
 var siege = new Battle(500, Trial.Breach);
 int origin = Battle.Cell(new Vector2(97, 80));
 Check(siege.Cost(0, origin) == int.MaxValue, "closed");

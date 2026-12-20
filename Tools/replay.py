@@ -4,13 +4,45 @@ from PIL import Image, ImageDraw, ImageFont
 random.seed(22)
 base=Image.new('RGB',(1280,720),'#819e51')
 d=ImageDraw.Draw(base)
+land=sys.stdin.buffer.read(96*96)
+height=struct.unpack('9409f',sys.stdin.buffer.read(97*97*4))
+def elevation(u,v):
+    if not (0<=u<192 and 0<=v<192): return 0
+    x,z=u*.5,v*.5
+    i=int(z)*97+int(x)
+    x-=int(x)
+    z-=int(z)
+    a,b,c,e=height[i],height[i+1],height[i+97],height[i+98]
+    return a+(b-a)*x+(c-a)*z if x+z<=1 else e+(c-e)*(1-x)+(b-e)*(1-z)
 def project(x,z,y=0):
-    return int(640+18*(x-96)+5*(z-96)),int(370-11*(z-96)+3*(x-96)-14*y)
-for _ in range(25000):
+    return 640+18*(x-96)+5*(z-96),370-11*(z-96)+3*(x-96)-14*(y+elevation(x,z))
+
+# Shade each slope from the same mesh vertices used by the game.
+for z in range(152,40,-2):
+    for x in range(30,160,2):
+        for triangle in (((x,z),(x,z+2),(x+2,z)),((x+2,z+2),(x+2,z),(x,z+2))):
+            a,b,c=[elevation(*p) for p in triangle]
+            if not a+b+c: continue
+            sign=1 if triangle[0]==(x,z) else -1
+            light=sign*((c-a)*.8+(b-a)*.35)
+            tint=int(light*74+a*5)
+            d.polygon([project(*p) for p in triangle],(max(42,129+tint),min(245,158+int(.81*tint)),81+int(.5*tint)))
+
+for _ in range(9500):
     x=random.randrange(1280)
     y=random.randrange(720)
     d.line((x,y,x+4,y+1),random.choice(['#91ac5a','#74944b','#88a453']))
-land=sys.stdin.buffer.read(96*96)
+# Short tufts and scree along the two visible crests.
+for _ in range(520):
+    u,v=random.uniform(48,143),random.uniform(65,97)
+    h=elevation(u,v)
+    if h<2: continue
+    x,y=project(u,v)
+    if random.random()<.18:
+        d.polygon([(x-4,y),(x,y-4),(x+5,y),(x+1,y+2)],'#696f4a')
+        d.polygon([(x-4,y),(x,y-4),(x+2,y-2)],'#e0cf95')
+    else:
+        d.line((x-2,y-3,x,y,x+2,y-2),'#dcd972' if h>4 else '#577536')
 def slab(x,z,w,l,h,color):
     d.polygon([project(x+dx*w,z+dz*l,h) for dx,dz in ((-1,-1),(1,-1),(1,1),(-1,1))],color)
 for j in reversed(range(96)):
@@ -18,7 +50,7 @@ for j in reversed(range(96)):
         k=land[j*96+i]
         if not k: continue
         u,v=2*i+1,2*j+1
-        slab(u,v,1,1,0,['','#c8a36b','#918049','#237c89','#684530','#58aa9e'][k])
+        slab(u,v,1,1,0,['','#c8a36b','#918049','#237c89','#684530'][k])
         if k==4:
             for m in range(5):
                 slab(u,v-.8+m*.4,.99,.17,0,random.choice(['#c58e52','#a57545','#d3a160']))
@@ -26,8 +58,8 @@ for j in reversed(range(96)):
             for m in range(7):
                 x,y=project(u+random.uniform(-1,1),v+random.uniform(-1,1))
                 d.line((x,y,x+random.randint(3,10),y+1),random.choice(['#84d8c7','#499eab']) if k>=3 else '#ac9157')
-for u in (80.3,89.7):
-    for v in (100,102,104,106):
+for u in (80.3,89.7,108.3,113.7):
+    for v in ((100,102,104,106) if u<100 else (104,106,108,110)):
         x,y=project(u,v)
         d.rectangle((x-3,y-10,x+3,y),'#56361f')
         d.ellipse((x-3,y-12,x+3,y-7),'#e6bf82')
@@ -78,6 +110,27 @@ font=lambda size: ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSan
 title,body=font(24),font(16)
 def read(fmt):
     return struct.unpack(fmt,sys.stdin.buffer.read(struct.calcsize(fmt)))
+# Cache quarter-pixel offsets so slow movement doesn't pop between whole pixels.
+sprites={}
+for i in range(2):
+    for sx in range(4):
+        for sy in range(4):
+            unit=Image.new('RGBA',(24,34))
+            d=ImageDraw.Draw(unit)
+            x,y=10,29
+            cloth,light=('#ae3126','#fb7243') if i%2 else ('#144674','#4fb3d4')
+            d.rectangle((x-4,y-8,x+4,y-1),'#35282a')
+            d.polygon([(x-6,y-3),(x-4,y-13),(x+4,y-13),(x+6,y-3)],cloth)
+            d.line((x-5,y-4,x-4,y-12,x+4,y-12),light,2)
+            d.line((x+5,y-4,x+7,y-23),'#49301e',2)
+            d.polygon([(x+5,y-21),(x+8,y-27),(x+9,y-21)],'#fce8bc')
+            d.ellipse((x-4,y-18,x+4,y-10),'#4b4542')
+            d.pieslice((x-4,y-18,x+4,y-10),180,360,'#dedbcc')
+            d.line((x-2,y-18,x+2,y-19),light,2)
+            scaled=unit.resize((80,112),Image.Resampling.BICUBIC)
+            canvas=Image.new('RGBA',(88,128))
+            canvas.paste(scaled,(3+sx,8+sy))
+            sprites[i,sx,sy]=canvas.resize((22,32),Image.Resampling.LANCZOS)
 for frame in range(300):
     im=base.copy()
     d=ImageDraw.Draw(im)
@@ -91,23 +144,17 @@ for frame in range(300):
         if age>=1: continue
         x,y=project(u+age*dx*.6,v+age*dz*.6)
         if -15<x<1295 and -30<y<1000:
-            units.append((v<96,y,x,i,int(age*(1-age)*math.hypot(dx,dz)*20)))
+            d.ellipse((x-6,y-2,x+7,y+2),'#475635')
+            units.append((v<96,3*u-11*v,i,x,y,age*(1-age)*math.hypot(dx,dz)*20))
     drawn=False
-    for front,y,x,i,h in sorted(units):
+    for front,depth,i,x,y,h in sorted(units):
         if front and not drawn:
             fortress(hp,frame)
             drawn=True
-        d.ellipse((x-7,y-3,x+9,y+3),'#526338')
         y-=h
-        cloth,light=('#ae3126','#fb7243') if i%2 else ('#144674','#4fb3d4')
-        d.rectangle((x-4,y-8,x+4,y-1),'#35282a')
-        d.polygon([(x-6,y-3),(x-4,y-13),(x+4,y-13),(x+6,y-3)],cloth)
-        d.line((x-5,y-4,x-4,y-12,x+4,y-12),light,2)
-        d.line((x+5,y-4,x+7,y-23),'#49301e',2)
-        d.polygon([(x+5,y-21),(x+8,y-27),(x+9,y-21)],'#fce8bc')
-        d.ellipse((x-4,y-18,x+4,y-10),'#4b4542')
-        d.pieslice((x-4,y-18,x+4,y-10),180,360,'#dedbcc')
-        d.line((x-2,y-18,x+2,y-19),light,2)
+        px,py=round(x*4),round(y*4)
+        sprite=sprites[i%2,px%4,py%4]
+        im.paste(sprite,(px//4-9,py//4-26),sprite)
     if not drawn: fortress(hp,frame)
     for u,v,h,t in shots:
         x,y=project(u,v,h)

@@ -3,11 +3,11 @@ using V = System.Numerics.Vector2;
 
 namespace Siegebound
 {
-    public enum Ground : byte { Grass, Road, Mud, Water, Bridge, Ford }
+    public enum Ground : byte { Grass, Road, Mud, Water, Bridge }
     public enum Trial { Mixed, Idle, March, Choke, Melee, Volley, Siege, Breach }
     public struct Soldier
     {
-        public V Position, Previous, Velocity;
+        public V Position, Previous, Velocity, Steer;
         public int HP, Team, Target, Ready, Death;
         public bool Bow;
     }
@@ -18,7 +18,7 @@ namespace Siegebound
         public float Progress(int tick) => (tick - Start) / (float)(End - Start);
     }
 
-    public sealed class Battle
+    public sealed partial class Battle
     {
         public const int Width = 96, Cells = Width * Width, Hz = 25;
         public const float Radius = 8;
@@ -28,9 +28,9 @@ namespace Siegebound
         public readonly Ground[] Land = new Ground[Cells];
         public readonly int[] Original = new int[Cells];
         readonly bool[] queued = new bool[Cells];
-        static readonly int[] travel = { 10, 8, 17, 0, 10, 21 };
+        static readonly int[] travel = { 10, 8, 17, 0, 10 };
         public bool Blocked(int c) => Walls[c] > 0 || Land[c] == Ground.Water;
-        public float Speed(int c) => Blocked(c) ? 0 : 36f / travel[(int)Land[c]];
+        public float Speed(int c) => Blocked(c) ? 0 : 36f / effort[c];
         public readonly int[] Walls = new int[Cells];
         public readonly Trial Mode;
         public int Tick, Alive, Flying, Ready, BurnUntil, Breaches;
@@ -78,19 +78,21 @@ namespace Siegebound
                     int bank = 51 + (int)Math.Round(Math.Sin((x - 48) * .24));
                     int side = z - bank;
                     bool bridge = Math.Abs(x - 42) <= 2;
-                    bool ford = Math.Abs(x - 55) <= 3;
+                    bool east = Math.Abs(x - 55) <= 1;
                     if (side >= 0 && side < 3)
-                        Land[c] = bridge ? Ground.Bridge : ford ? Ground.Ford : Ground.Water;
+                        Land[c] = bridge || east ? Ground.Bridge : Ground.Water;
                     else if (z < 48 && Math.Abs(x - 48) <= 2 || side >= 3 && bridge)
                         Land[c] = Ground.Road;
                     else if ((side == -1 || side == 3) && z != 48) Land[c] = Ground.Mud;
                 }
+            if (mode == Trial.Mixed) RaiseHills();
             Rebuild();
         }
 
         // Reverse weighted flood. Each cell has at most one pending entry in the ring.
         public void Rebuild()
         {
+            MeasureSlopes();
             for (int t = 0; t < 2; t++)
             {
                 int[] d = distance[t];
@@ -110,7 +112,7 @@ namespace Siegebound
                         int n = c + s;
                         if (n < Width || n >= Cells - Width || n % Width == 0 || n % Width == Width - 1 ||
                            Blocked(n)) continue;
-                        int cost = d[c] + travel[(int)Land[n]];
+                        int cost = d[c] + effort[n];
                         if (cost >= d[n]) continue;
                         d[n] = cost;
                         if (queued[n]) continue;
@@ -210,7 +212,7 @@ namespace Siegebound
                         ref Soldier b = ref Army[j];
                         V delta = p - b.Previous;
                         float d = delta.LengthSquared();
-                        if (d < 1.1f) push += delta * (1.1f - d) * 6;
+                        if (d < 1.21f) push += delta * (1.21f - d) * 4;
                         if (d < best && b.Team != a.Team && Mode != Trial.March &&
                             ClearShot(p, b.Previous)) { best = d; target = j; }
                     }
@@ -232,17 +234,70 @@ namespace Siegebound
                 int dest = c;
                 foreach (int s in steps) if (d[c + s] < d[dest]) dest = c + s;
                 if (dest != c)
-                    move = (Math.Abs(dest - c) == Width ? new V(0, Math.Sign(dest - c)) : V.Normalize(Center(dest) - p)) * Speed(c);
+                {
+                    // Keep ranks advancing while they converge, even when a road to
+                    // the side makes a lateral step slightly cheaper.
+                    int forward = a.Team == 0 ? Width : -Width;
+                    int side = d[c - 1] < d[c + 1] ? -1 : 1;
+                    if (d[c + forward] < d[c] && d[c + side] < d[c])
+                        move = V.Normalize(new V(side * .42f, Math.Sign(forward)));
+                    else
+                        move = Math.Abs(dest - c) == Width ? new V(0, Math.Sign(dest - c)) : V.Normalize(Center(dest) - p);
+                    move *= Speed(c);
+                }
             }
-            V velocity = move + push + a.Velocity;
-            if (velocity.LengthSquared() > 400) velocity = V.Normalize(velocity) * 20;
-            V q = V.Clamp(p + velocity / Hz, new V(2.01f), new V(189.99f));
-            V lateral = new V(q.X, p.Y);
-            V forward = new V(p.X, q.Y);
-            if (!Blocked(Cell(lateral))) a.Position = lateral;
-            if (!Blocked(Cell(forward)) && !Blocked(Cell(new V(a.Position.X, q.Y))))
-                a.Position.Y = q.Y;
+            // Smooth steering independently from the short-lived blast impulse.
+            if (push.LengthSquared() > 9) push = V.Normalize(push) * 3;
+            a.Steer += (move + push - a.Steer) * .32f;
+            V step = (a.Steer + a.Velocity) / Hz;
+            if (step.LengthSquared() > .45f * .45f) step = V.Normalize(step) * .45f;
             a.Velocity *= .87f;
+
+            // Slide along a packed rank instead of losing both movement axes.
+            int contacts = 0;
+            for (int y = c / Width - 1; y <= c / Width + 1; y++)
+                for (int x = c % Width - 1; x <= c % Width + 1; x++)
+                    for (int j = head[y * Width + x] - 1; j >= 0; j = next[j] - 1)
+                    {
+                        if (i == j) continue;
+                        V away = p - Army[j].Position;
+                        float square = away.LengthSquared();
+                        if (square > 2) continue;
+                        nearby[contacts++] = away;
+                        float excess = -V.Dot(away, step) - (square - Diameter * Diameter) * .5f;
+                        if (excess > 0 && square > 0) step += away * (excess / square);
+                    }
+
+            V q = V.Clamp(p + step, new V(2.4f), new V(189.6f));
+            if (!Fits(new V(q.X, p.Y))) q.X = p.X;
+            if (!Fits(new V(p.X, q.Y)) || !Fits(q)) q.Y = p.Y;
+            step = q - p;
+            if (step.LengthSquared() < .000001f) return;
+
+            // Reserve a disc against already committed moves and the remaining
+            // soldiers' old positions. Diameter + 2 * max step < one grid cell.
+            float fraction = 1;
+            for (int n = 0; n < contacts; n++)
+            {
+                V away = nearby[n];
+                float square = away.LengthSquared();
+                float approach = -V.Dot(away, step);
+                if (approach <= 0) continue;
+                // Project onto the separating plane. Never push neighbours backwards.
+                float limit = (square - Diameter * Diameter) * .5f / approach;
+                fraction = Math.Min(fraction, Math.Max(0, limit));
+            }
+            a.Position = p + step * fraction;
+        }
+
+        // Disc packing within sqrt(2) bounds contacts to fewer than 32.
+        readonly V[] nearby = new V[32];
+        public const float Diameter = .92f;
+        public bool Fits(V p)
+        {
+            const float pad = .36f;
+            return !Blocked(Cell(new V(p.X - pad, p.Y - pad))) && !Blocked(Cell(new V(p.X + pad, p.Y - pad))) &&
+                   !Blocked(Cell(new V(p.X - pad, p.Y + pad))) && !Blocked(Cell(new V(p.X + pad, p.Y + pad)));
         }
     }
 }

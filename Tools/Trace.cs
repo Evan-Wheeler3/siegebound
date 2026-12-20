@@ -8,6 +8,7 @@ static class Trace
         var game = new Battle(2500, Trial.Mixed) { Automatic = false };
         using var output = new BinaryWriter(Console.OpenStandardOutput());
         foreach (var tile in game.Land) output.Write((byte)tile);
+        foreach (float height in game.Heights) output.Write(height);
         for (int frame = 0; frame < 300; frame++)
         {
             if (frame == 48 || frame == 158) game.Launch(new System.Numerics.Vector2(85, 97));

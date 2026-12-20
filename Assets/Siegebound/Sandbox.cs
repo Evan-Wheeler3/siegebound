@@ -34,7 +34,7 @@ namespace Siegebound
             public void Release() => Object.Destroy(mesh);
         }
 
-        static Vector3 World(V v, float h = 0) => new Vector3(v.X, h, v.Y);
+        Vector3 World(V v, float h = 0) => new Vector3(v.X, game.Height(v) + h, v.Y);
         readonly Batch[] models = new Batch[17];
         readonly int[] sizes = { 100, 500, 1000, 2500, 5000, 10000 };
         Battle game;
@@ -142,6 +142,20 @@ namespace Siegebound
                         var ray = view.ScreenPointToRay(p);
                         if (new Plane(Vector3.up, 0).Raycast(ray, out float t))
                         {
+                            float low = 0;
+                            for (float probe = 0; probe < t && probe < 600; probe += 1)
+                            {
+                                var sample = ray.GetPoint(probe);
+                                if (sample.y <= game.Height(new V(sample.x, sample.z))) { t = probe; break; }
+                                low = probe;
+                            }
+                            for (int k = 0; k < 8; k++)
+                            {
+                                float mid = (low + t) * .5f;
+                                var sample = ray.GetPoint(mid);
+                                if (sample.y > game.Height(new V(sample.x, sample.z))) low = mid;
+                                else t = mid;
+                            }
                             var q = ray.GetPoint(t);
                             mark = new V(q.x, q.z);
                         }
@@ -154,6 +168,7 @@ namespace Siegebound
             focus.x = Mathf.Clamp(focus.x, 12, 180); focus.z = Mathf.Clamp(focus.z, 12, 180);
             distance = Mathf.Clamp(distance, 9, 215);
             view.transform.rotation = Quaternion.Euler(Mathf.Lerp(32, 68, distance / 160), yaw, 0);
+            focus.y = game.Height(new V(focus.x, focus.z));
             view.transform.position = focus - view.transform.forward * distance;
         }
 
@@ -180,15 +195,16 @@ namespace Siegebound
                 {
                     float age = (game.Tick - a.Death + alpha) / 25;
                     if (age > 1) continue;
-                    p += World(a.Velocity) * age * .6f;
-                    p.y = age * (1 - age) * a.Velocity.Length();
+                    p += new Vector3(a.Velocity.X, 0, a.Velocity.Y) * age * .6f;
+                    p.y += age * (1 - age) * a.Velocity.Length();
                     spin = age * (a.Velocity.Length() > 1 ? 810 : 90);
                 }
                 else
                 {
                     models[10].Add(p + new Vector3(.13f, .01f, .08f), .48f);
-                    if (a.Position != a.Previous) p.y = .08f * Mathf.Abs(Mathf.Sin(i + game.Tick * .42f));
-                    if (a.Target >= 0) spin = 15 * Mathf.Sin(i + game.Tick * .35f);
+                    float gait = Mathf.Clamp01((a.Position - a.Previous).Length() * 7);
+                    p.y += gait * .035f * Mathf.Abs(Mathf.Sin(i + (game.Tick + alpha) * .42f));
+                    if (a.Target >= 0) spin = 7 * Mathf.Sin(i + (game.Tick + alpha) * .35f);
                 }
                 models[a.Team + (a.Bow ? 2 : 0)].Add(p, 1, rotation, spin);
             }

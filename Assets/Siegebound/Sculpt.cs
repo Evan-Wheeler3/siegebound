@@ -66,10 +66,27 @@ namespace Siegebound
         public static Mesh Crossing(Battle game)
         {
             var m = new Sculpt();
-            int[] palette = { 0, 0xc7a467, 0x967647, 0x287f92, 0x593e2c, 0x67bba9 };
+            int[] palette = { 0, 0xc7a467, 0x967647, 0x287f92, 0x593e2c };
             for (int c = 0; c < Battle.Cells; c++)
             {
                 Ground tile = game.Land[c];
+                int n = c + c / Battle.Width;
+                int stride = Battle.Width + 1;
+                var h = game.Heights;
+                if (h[n] + h[n + 1] + h[n + stride] + h[n + stride + 1] > 0)
+                {
+                    float left = 2 * (c % Battle.Width), near = 2 * (c / Battle.Width);
+                    Vector3 a = new Vector3(left, h[n], near);
+                    Vector3 b = new Vector3(left + 2, h[n + 1], near);
+                    Vector3 e = new Vector3(left, h[n + stride], near + 2);
+                    Vector3 f = new Vector3(left + 2, h[n + stride + 1], near + 2);
+                    Color tint = tile == Ground.Road ? new Color(.78f, .64f, .4f) :
+                        Color.Lerp(new Color(.49f, .64f, .28f), new Color(.76f, .8f, .4f), h[n] / 7);
+                    if (QualitySettings.activeColorSpace == ColorSpace.Linear) tint = tint.linear;
+                    if (a.y + e.y + b.y > 0) m.Triangle(a, e, b, tint);
+                    if (b.y + e.y + f.y > 0) m.Triangle(b, e, f, tint);
+                    continue;
+                }
                 if (tile == Ground.Grass) continue;
                 var point = Battle.Center(c);
                 float x = point.X, z = point.Y;
@@ -83,11 +100,9 @@ namespace Siegebound
                         if (game.Land[c + side] != Ground.Bridge)
                             m.Ring(x + .86f * side, 0, z, .13f, .69f, .13f, 1, 0x543b26);
                 }
-                else if (tile == Ground.Water || tile == Ground.Ford)
+                else if (tile == Ground.Water)
                 {
                     m.Block(x, .024f, z + .24f, .76f, .008f, .055f, 0xb1e7d8);
-                    if (tile == Ground.Ford)
-                        m.Ring(x + .26f, 0, z - .4f, .36f, .105f, .2f, .68f, 0xa49d83);
                 }
             }
             return m.Finish();

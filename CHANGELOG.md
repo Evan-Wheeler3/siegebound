@@ -1,3 +1,7 @@
+# Twin Bridges
+
+Replaced the ford with a second bridge. Added slope costs, shared terrain heights, damped crowd steering, contact constraints, subpixel replay sprites and bridge closure tests.
+
 # River Gate
 
 Added weighted terrain routing, two river crossings, stone ramparts, staged tower damage, cover checks and a two-impact replay. Refreshed the Linux baseline.
