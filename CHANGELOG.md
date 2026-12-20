@@ -1,3 +1,7 @@
+# Browser Defender
+
+Added a WebAssembly adapter to Defender, an instanced Three.js battlefield, mobile controls, local checkpoints and a scoped offline cache. The earlier replay remains at replay.html.
+
 # Defender on iPhone
 
 Added a native planning and combat loop, touch placement, a gold-bannered keep, attackable fortifications, surviving troops, checkpoint recovery and ARM64 Unity API validation. Sandbox access moved to Lab.

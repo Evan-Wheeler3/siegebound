@@ -1,3 +1,11 @@
+# Web app
+
+Serve docs as a static site over HTTPS or localhost. For development use python3 -m http.server 3000 --directory docs. The published build includes its framework in docs/_framework and keeps docs/.nojekyll so Pages serves the underscore directory. Use a server supporting application/wasm.
+
+Run Web/build.sh after C# changes with .NET SDK 8.0.428, Bash and Python 3. Review and commit the resulting browser distribution. After changes limited to web assets run python3 Web/cache.py to refresh the offline cache revision. Close old tabs to let the new worker activate. Web/smoke.py runs a local mobile viewport test using Playwright. Set ENGINE=webkit or chromium and optionally BROWSER_PATH to a compatible executable.
+
+The remaining sections cover the separate native project only.
+
 # Build and delivery
 
 ## iPhone-directed workflow

@@ -1,3 +1,9 @@
+# Browser Defender
+
+The primary playable build is the web app in docs, ready for static hosting. It runs the existing C# rules via .NET WebAssembly, with an independent WebGL renderer and touch interface. The prior replay is at replay.html.
+
+Chromium at 844 × 390 completed construction, recruitment, forge, save reload, pause, aiming, a first wave, portrait resize and restart. Linux WebKit and Chromium loaded the game and fired a shot after the local server was stopped. These are browser checks on Linux, with no physical iPhone performance measurements. The 48 headless reference cases still match the prior final counts. See Web/smoke.py.
+
 # Native iPhone status
 
 Defender is the default Unity scene mode. The iOS export targets iPhone only, landscape, Metal, ARM64 and IL2CPP. The user requested the playable loop while the original phase gates remain open. This is an unverified integration slice. No phase has been signed off.

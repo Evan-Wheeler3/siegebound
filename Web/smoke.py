@@ -1,0 +1,45 @@
+"""Run from the project root with Playwright installed. This uses a fresh browser profile."""
+import os
+import threading
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from playwright.sync_api import sync_playwright
+
+os.chdir("docs")
+with sync_playwright() as runner:
+    engine = getattr(runner, os.getenv("ENGINE", "chromium"))
+    browser = engine.launch(executable_path=os.getenv("BROWSER_PATH"))
+    page = browser.new_page(viewport={"width": 844, "height": 390}, is_mobile=True, has_touch=True)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    with ThreadingHTTPServer(("127.0.0.1", 0), SimpleHTTPRequestHandler) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        page.goto(f"http://127.0.0.1:{server.server_port}/")
+        page.locator("#begin").wait_for()
+        page.wait_for_function("!!navigator.serviceWorker.controller")
+        page.locator("#tool3").tap()
+        page.touchscreen.tap(408, 216)
+        assert page.locator("#friends").text_content() == "13"
+        page.locator("#menu").tap()
+        page.get_by_text("Undo build", exact=True).tap()
+        assert page.locator("#friends").text_content() == "12"
+        page.locator("#tool1").tap()
+        page.mouse.move(392, 156)
+        page.mouse.down()
+        page.mouse.move(462, 164, steps=4)
+        page.mouse.up()
+        gold = page.locator("#cash").text_content()
+        assert gold == "1,325", gold
+        server.shutdown()
+
+    page.reload()
+    page.locator("#begin").wait_for()
+    assert page.locator("#cash").text_content() == gold
+    page.locator("#begin").tap()
+    page.locator("#pause").tap()
+    page.locator("#aim").tap()
+    page.touchscreen.tap(361, 106)
+    page.locator("#fire").tap()
+    assert "Reload" in page.locator("#fire").text_content()
+    assert not errors, errors
+    browser.close()
+    print("Recruitment, undo, construction, offline restore, wave and shot passed.")

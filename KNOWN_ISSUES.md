@@ -10,3 +10,7 @@
 - The HUD uses Unity IMGUI. Readability, touch precision, rendering cost and iOS file replacement require device checks. A radius around the keep represents capture. Troops have local combat and hold orders. No automatic reinforcement or wall-top orders yet.
 - Milestone rewards, permanent unlocks, sound and final art are pending. The forge currently has four damage tiers. Balance is provisional. The checkpoint restarts an interrupted wave and cannot resume a projectile in flight.
 - The automatic iPhone API build excludes the Unity editor, shader compiler, native linker and signing. It cannot produce an installable app.
+
+## Web release
+
+Requires WebAssembly and WebGL. Browser storage can be cleared or evicted. Planning checkpoints restart the current assault after reload. Cached web releases can remain active while older tabs are open. Large wave speed and memory on physical iPhones have not been profiled. This release includes Defender on Twin Bridges. Attacker mode and permanent progression remain pending.

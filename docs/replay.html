@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SIEGEBOUND · Battlefield trials</title>
+<style>
+body{background:#101c19;color:#faf4df;font:17px/1.55 system-ui;margin:5vh auto;padding:0 5%;max-width:880px}
+header,footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;border-block:1px solid #425348;padding:16px 0}
+header,small{font:bold 12px system-ui;letter-spacing:.13em;color:#dcb976}
+h1{font:normal clamp(30px,10vw,86px) Georgia;letter-spacing:.045em;margin:28px 0 0}
+h2{font:normal 28px Georgia}video{display:block;width:100%;border-radius:8px;margin:24px 0 12px}a{color:#efcb88;text-underline-offset:4px}p{color:#c1cfc3;max-width:68ch}table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}th,td{padding:10px 0;border-bottom:1px solid #425348}th{font-size:14px}tr>:first-child{text-align:left}
+</style>
+<header>FIELD NOTES &nbsp; / &nbsp; 03 <a href="https://github.com/Evan-Wheeler3/siegebound">GITHUB ↗</a></header>
+<main><h1>SIEGEBOUND</h1>
+<p>River Gate · Twin Bridges &nbsp;·&nbsp; A battlefield trial for iPhone in development.</p>
+<video controls playsinline preload="none" poster="field.jpg?v=3" aria-label="Two armies converge at a breach as a flaming shot lands in the red ranks" src="replay.mp4?v=3"></video>
+<small>SIMULATION REPLAY · 2,500 SOLDIERS · 12 SECONDS</small>
+<p>The red army splits at the river. Watch the broad western bridge and the narrow eastern span. At three seconds, a flaming shot breaks the curtain wall. The damaged tower holds until the second strike.</p>
+<h2>Choosing a crossing</h2>
+<p>Water blocks infantry. Both armies must use a bridge to cross the river. Steep ground slows each rank, and the armies reconsider their routes when stonework falls. Soldiers leave space for their neighbors as they queue at the bridgeheads.</p>
+<p> This offline visualization uses recorded troop positions and casualties. Unity graphics and iPhone performance are still unverified.</p>
+<h2>Mixed combat on Linux</h2>
+<table><tr><th>Deployed</th><th>Survivors</th><th>Mean per tick</th></tr>
+<tr><td>5,000</td><td>4,851</td><td>7.68 ms</td></tr>
+<tr><td>10,000</td><td>9,854</td><td>13.49 ms</td></tr></table>
+<p>Each trial measured 150 simulation steps after 10 warm-up steps. These timings exclude rendering.</p></main>
+<footer><a href="https://github.com/Evan-Wheeler3/siegebound/blob/main/Benchmarks/linux.csv">All 48 trials</a><a href="replay.mp4">Open replay</a></footer>
+</html>

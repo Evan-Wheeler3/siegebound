@@ -1,9 +1,12 @@
 # SIEGEBOUND
 
-[Watch River Gate](https://evan-wheeler3.github.io/siegebound/) · [All 48 benchmark results](Benchmarks/linux.csv)
-Native landscape iPhone siege strategy game in development. The native Unity scene starts in Defender. The Lab retains the battlefield benchmarks. The public replay shows an earlier stress fixture. No web player is built. See [status](PROJECT_STATUS.md), [build instructions](BUILD_GUIDE.md) and [measurements](BENCHMARK_RESULTS.md).
+[Web app entry point](docs/index.html) · [All 48 benchmark results](Benchmarks/linux.csv)
+
+A touch-first 3D siege game for the browser. The web app runs the Defender C# simulation through WebAssembly and renders with Three.js. The native Unity project remains available separately. The earlier [sandbox replay](docs/replay.html) is archived. See [status](PROJECT_STATUS.md), [build instructions](BUILD_GUIDE.md) and [measurements](BENCHMARK_RESULTS.md).
 
 ## Defender on iPhone
+
+Open the play link in Safari and turn the phone sideways. To install the web app, choose Share → Add to Home Screen. Load once online for offline caching. Save storage depends on the browser profile and may be separate in the Home Screen app. The menu has Undo, sound and restart. Tap ? for the controls.
 
 Begin with 1,500 gold, six guards, six archers and a keep. Drag **Wall** horizontally or vertically across empty ground. The outline previews the cost. Release to purchase, or drag into the toolbar to cancel. Tap **Tower**, **Guard** or **Bow** and then a position to buy. Use **Move** to select a blue soldier and tap a second location. **Repair** restores one damaged or collapsed section. **Forge** improves attacks for the run.
 
