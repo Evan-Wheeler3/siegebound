@@ -7,10 +7,12 @@ static class Trace
     {
         var game = new Battle(2500, Trial.Mixed) { Automatic = false };
         using var output = new BinaryWriter(Console.OpenStandardOutput());
-        for (int frame = 0; frame < 225; frame++)
+        foreach (var tile in game.Land) output.Write((byte)tile);
+        for (int frame = 0; frame < 300; frame++)
         {
-            if (frame == 48) game.Launch(new System.Numerics.Vector2(96, 103));
+            if (frame == 48 || frame == 158) game.Launch(new System.Numerics.Vector2(85, 97));
             game.Step();
+            for (int x = 0; x < Battle.Width; x++) output.Write((byte)game.Walls[48 * Battle.Width + x]);
             output.Write(game.Alive);
             output.Write(game.Flying);
             for (int i = 0; i < game.Flying; i++)

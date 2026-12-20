@@ -35,7 +35,7 @@ namespace Siegebound
         }
 
         static Vector3 World(V v, float h = 0) => new Vector3(v.X, h, v.Y);
-        readonly Batch[] models = new Batch[12];
+        readonly Batch[] models = new Batch[17];
         readonly int[] sizes = { 100, 500, 1000, 2500, 5000, 10000 };
         Battle game;
         Material mat;
@@ -58,11 +58,15 @@ namespace Siegebound
             mat = new Material(Resources.Load<Shader>("Diorama")) { enableInstancing = true };
             for (int i = 0; i < 4; i++) models[i] = new Batch(Sculpt.Guard(i % 2 == 0 ? 0x1979ad : 0xc93525, i >= 2), mat);
             models[4] = new Batch(Sculpt.Meadow(), mat);
-            var wall = new Sculpt();
-            wall.Ring(0, 0, 0, 1.42f, 2.4f, 1.42f, 1, 0x888783, 4);
-            wall.Ring(0, 2.4f, 0, 1.45f, .3f, 1.45f, 1, 0xc8bda4, 4);
-            wall.Ring(0, 2.7f, 0, .77f, .7f, 1.4f, 1, 0xaba693, 4);
-            models[5] = new Batch(wall.Finish(), mat);
+            models[5] = new Batch(Sculpt.Rampart(false, false), mat);
+            models[12] = new Batch(Sculpt.Rampart(false, true), mat);
+            models[13] = new Batch(Sculpt.Rampart(true, false), mat);
+            models[14] = new Batch(Sculpt.Rampart(true, true), mat);
+            var rubble = new Sculpt();
+            for (int i = 0; i < 12; i++)
+                rubble.Ring(Mathf.Sin(i * 7) * .8f, 0, Mathf.Cos(i * 3) * .81f, .31f,
+                    .1f + .08f * (i % 4), .25f, .7f, i % 2 == 0 ? 0x81776b : 0xb2a896, 5);
+            models[15] = new Batch(rubble.Finish(), mat);
             int[] palette = { 0xff6815, 0xffdf4c, 0x63595a, 0x513525, 0x587239 };
             for (int i = 0; i < 5; i++)
             {
@@ -88,7 +92,13 @@ namespace Siegebound
         }
         void ResetBattle(int n, Trial mode)
         {
+            bool changed = game == null || game.Mode != mode;
             game = new Battle(n, mode);
+            if (changed)
+            {
+                models[16]?.Release();
+                models[16] = mode == Trial.Mixed ? new Batch(Sculpt.Crossing(game), mat) : null;
+            }
             pause = aim = false; lag = elapsed = 0; frames = 0; milliseconds = 0; stats = "";
         }
         void Update()
@@ -152,7 +162,15 @@ namespace Siegebound
             float alpha = lag * 25;
             models[4].Add(Vector3.zero);
             models[11].Add(World(Battle.Engine));
-            for (int c = 0; c < Battle.Cells; c++) if (game.Walls[c] > 0) models[5].Add(World(Battle.Center(c)));
+            models[16]?.Add(Vector3.zero);
+            for (int c = 0; c < Battle.Cells; c++)
+            {
+                int original = game.Original[c];
+                if (original == 0) continue;
+                bool damaged = game.Walls[c] < original;
+                int model = game.Walls[c] == 0 ? 15 : original == 240 ? (damaged ? 14 : 13) : (damaged ? 12 : 5);
+                models[model].Add(World(Battle.Center(c)));
+            }
             for (int i = 0; i < game.Army.Length; i++)
             {
                 ref Soldier a = ref game.Army[i];
@@ -202,7 +220,7 @@ namespace Siegebound
                     models[7].Add(World(mark + direction * Battle.Radius), .19f);
                     models[7].Add(World(Battle.Engine + direction * 170), .45f);
                 }
-            foreach (var batch in models) batch.Flush();
+            foreach (var batch in models) batch?.Flush();
         }
         void OnGUI()
         {

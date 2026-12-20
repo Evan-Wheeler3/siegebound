@@ -4,7 +4,9 @@
 
 | Mixed spawn | End alive | Mean ms/tick | P99 ms/tick |
 |---:|---:|---:|---:|
-| 5,000 | 4,453 | 3.6127 | 8.0436 |
-| 10,000 | 9,461 | 7.5680 | 17.2488 |
+| 5,000 | 4,814 | 4.9648 | 10.6216 |
+| 10,000 | 9,820 | 8.7034 | 15.7772 |
+
+Mixed now runs River Gate. Terrain, spawn distance, shot placement and wall durability changed together, so comparisons with the first sandbox cannot isolate terrain overhead. A separate 220-tick regression checked every position for water and wall collisions with 2,500 soldiers and confirmed use of both crossings.
 
 No managed bytes were counted on the measured thread in those tick windows. Heap samples are process-wide estimates after each case. Gen0 is the process collection delta. Combat reduces active counts over time. No desktop Unity or phone measurements exist. Render FPS, lows, GPU, draws, thermal state, total frame CPU time and native memory remain unmeasured. The offline movie uses a fixed playback rate.

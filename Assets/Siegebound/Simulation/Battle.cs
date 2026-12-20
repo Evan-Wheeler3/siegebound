@@ -3,6 +3,7 @@ using V = System.Numerics.Vector2;
 
 namespace Siegebound
 {
+    public enum Ground : byte { Grass, Road, Mud, Water, Bridge, Ford }
     public enum Trial { Mixed, Idle, March, Choke, Melee, Volley, Siege, Breach }
     public struct Soldier
     {
@@ -24,6 +25,12 @@ namespace Siegebound
         public static readonly V Engine = new V(96, 24);
         public readonly Soldier[] Army;
         public readonly Shot[] Shots = new Shot[8192];
+        public readonly Ground[] Land = new Ground[Cells];
+        public readonly int[] Original = new int[Cells];
+        readonly bool[] queued = new bool[Cells];
+        static readonly int[] travel = { 10, 8, 17, 0, 10, 21 };
+        public bool Blocked(int c) => Walls[c] > 0 || Land[c] == Ground.Water;
+        public float Speed(int c) => Blocked(c) ? 0 : 36f / travel[(int)Land[c]];
         public readonly int[] Walls = new int[Cells];
         public readonly Trial Mode;
         public int Tick, Alive, Flying, Ready, BurnUntil, Breaches;
@@ -46,7 +53,7 @@ namespace Siegebound
             for (int i = 0; i < count; i++)
             {
                 int t = i % 2, slot = i / 2;
-                float gap = mode == Trial.Melee ? .65f : mode == Trial.Volley ? 4 : 11;
+                float gap = mode == Trial.Melee ? .65f : mode == Trial.Volley ? 4 : mode == Trial.Mixed ? 15 : 11;
                 V p = new V(96 + (slot % cols - (cols - 1) * .5f) * 1.15f, 96 + (2 * t - 1) * (gap + slot / cols * 1.1f));
                 Army[i] = new Soldier
                 {
@@ -61,12 +68,27 @@ namespace Siegebound
             }
             if (mode == Trial.Choke || mode == Trial.Breach || mode == Trial.Mixed)
                 for (int x = 1; x < Width - 1; x++)
-                    if (mode == Trial.Breach || Math.Abs(x - 48) > (mode == Trial.Mixed ? 9 : 2))
-                        Walls[48 * Width + x] = 120;
+                    if (mode == Trial.Breach || Math.Abs(x - 48) > (mode == Trial.Mixed ? 3 : 2))
+                        Walls[48 * Width + x] = Math.Abs(x - 48) % 12 == 4 && mode == Trial.Mixed ? 240 : 120;
+            Array.Copy(Walls, Original, Cells);
+            if (mode == Trial.Mixed)
+                for (int c = 0; c < Cells; c++)
+                {
+                    int x = c % Width, z = c / Width;
+                    int bank = 51 + (int)Math.Round(Math.Sin((x - 48) * .24));
+                    int side = z - bank;
+                    bool bridge = Math.Abs(x - 42) <= 2;
+                    bool ford = Math.Abs(x - 55) <= 3;
+                    if (side >= 0 && side < 3)
+                        Land[c] = bridge ? Ground.Bridge : ford ? Ground.Ford : Ground.Water;
+                    else if (z < 48 && Math.Abs(x - 48) <= 2 || side >= 3 && bridge)
+                        Land[c] = Ground.Road;
+                    else if ((side == -1 || side == 3) && z != 48) Land[c] = Ground.Mud;
+                }
             Rebuild();
         }
 
-        // Multi-source breadth-first flood from the opposite deployment line.
+        // Reverse weighted flood. Each cell has at most one pending entry in the ring.
         public void Rebuild()
         {
             for (int t = 0; t < 2; t++)
@@ -77,17 +99,23 @@ namespace Siegebound
                 for (int x = 1; x < Width - 1; x++)
                 {
                     int c = (t == 0 ? 91 : 4) * Width + x;
-                    if (Walls[c] == 0) { d[c] = 0; queue[end++] = c; }
+                    if (!Blocked(c)) { d[c] = 0; queued[c] = true; queue[end++] = c; }
                 }
                 for (int k = 0; k < end; k++)
                 {
-                    int c = queue[k];
+                    int c = queue[k % Cells];
+                    queued[c] = false;
                     foreach (int s in steps)
                     {
                         int n = c + s;
                         if (n < Width || n >= Cells - Width || n % Width == 0 || n % Width == Width - 1 ||
-                           Walls[n] > 0 || d[n] != int.MaxValue) continue;
-                        d[n] = d[c] + 1; queue[end++] = n;
+                           Blocked(n)) continue;
+                        int cost = d[c] + travel[(int)Land[n]];
+                        if (cost >= d[n]) continue;
+                        d[n] = cost;
+                        if (queued[n]) continue;
+                        queued[n] = true;
+                        queue[end++ % Cells] = n;
                     }
                 }
             }
@@ -108,7 +136,10 @@ namespace Siegebound
             bool dirty = false;
             for (int c = 0; c < Cells; c++)
                 if (Walls[c] > 0 && V.DistanceSquared(Center(c), p) < Radius * Radius)
-                { Walls[c] = 0; Breaches++; dirty = true; }
+                {
+                    Walls[c] = Math.Max(0, Walls[c] - (V.DistanceSquared(Center(c), p) <= 16 ? 150 : 70));
+                    if (Walls[c] == 0) { Breaches++; dirty = true; }
+                }
             if (dirty) Rebuild();
             for (int i = 0; i < Army.Length; i++)
             {
@@ -125,7 +156,8 @@ namespace Siegebound
             Tick++;
             Array.Clear(damage, 0, damage.Length);
             if (Automatic && Mode == Trial.Breach) Launch(new V(97, 97));
-            if (Automatic && (Mode == Trial.Siege || Mode == Trial.Mixed)) Launch(new V(96, 108));
+            if (Automatic && Mode == Trial.Mixed) Launch(new V(85, 97));
+            if (Automatic && Mode == Trial.Siege) Launch(new V(96, 108));
             for (int k = Flying - 1; k >= 0; k--)
             {
                 Shot s = Shots[k];
@@ -153,6 +185,15 @@ namespace Siegebound
             }
         }
 
+        bool ClearShot(V from, V to)
+        {
+            V delta = to - from;
+            int count = (int)Math.Max(Math.Abs(delta.X), Math.Abs(delta.Y)) + 1;
+            for (int k = 1; k < count; k++)
+                if (Walls[Cell(from + delta * (k / (float)count))] > 0) return false;
+            return true;
+        }
+
         void Act(int i)
         {
             ref Soldier a = ref Army[i];
@@ -171,7 +212,7 @@ namespace Siegebound
                         float d = delta.LengthSquared();
                         if (d < 1.1f) push += delta * (1.1f - d) * 6;
                         if (d < best && b.Team != a.Team && Mode != Trial.March &&
-                            Walls[Cell((p + b.Previous) * .5f)] == 0) { best = d; target = j; }
+                            ClearShot(p, b.Previous)) { best = d; target = j; }
                     }
             a.Target = target;
             V move = V.Zero;
@@ -190,13 +231,17 @@ namespace Siegebound
                 int[] d = distance[a.Team];
                 int dest = c;
                 foreach (int s in steps) if (d[c + s] < d[dest]) dest = c + s;
-                if (dest != c) move = Math.Abs(dest - c) == Width ? new V(0, Math.Sign(dest - c) * 3.6f) : V.Normalize(Center(dest) - p) * 3.6f;
+                if (dest != c)
+                    move = (Math.Abs(dest - c) == Width ? new V(0, Math.Sign(dest - c)) : V.Normalize(Center(dest) - p)) * Speed(c);
             }
             V velocity = move + push + a.Velocity;
             if (velocity.LengthSquared() > 400) velocity = V.Normalize(velocity) * 20;
             V q = V.Clamp(p + velocity / Hz, new V(2.01f), new V(189.99f));
-            if (Walls[Cell(q)] == 0 && Walls[Cell(new V(p.X, q.Y))] == 0 && Walls[Cell(new V(q.X, p.Y))] == 0)
-                a.Position = q;
+            V lateral = new V(q.X, p.Y);
+            V forward = new V(p.X, q.Y);
+            if (!Blocked(Cell(lateral))) a.Position = lateral;
+            if (!Blocked(Cell(forward)) && !Blocked(Cell(new V(a.Position.X, q.Y))))
+                a.Position.Y = q.Y;
             a.Velocity *= .87f;
         }
     }
