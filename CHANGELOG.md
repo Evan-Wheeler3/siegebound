@@ -1,3 +1,7 @@
+# Automatic garrison
+
+One tap buys a guard or archer. The garrison deploys each wave and returns with its remaining health. Removed troop placement and Move. Added loss counts and version-one save import.
+
 # Browser Defender
 
 Added a WebAssembly adapter to Defender, an instanced Three.js battlefield, mobile controls, local checkpoints and a scoped offline cache. The earlier replay remains at replay.html.

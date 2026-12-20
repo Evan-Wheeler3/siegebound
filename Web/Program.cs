@@ -63,6 +63,7 @@ public static partial class Field
     }
 
     [JSExport] public static void Cancel()=>run.Cancel();
+    [JSExport] public static bool Recruit(int tool)=>run.Recruit((Order)tool);
     [JSExport] public static bool Forge()=>run.Upgrade();
     [JSExport] public static void Begin()=>run.Begin();
     [JSExport] public static bool Fire(double x,double z)=>run.Fire(new V((float)x,(float)z));
@@ -85,7 +86,7 @@ public static partial class Field
         void Point(V p){Put((int)(p.X*100));Put((int)(p.Y*100));}
         Put((int)run.State);Put(run.Wave);Put(run.Gold);Put(run.Friends);Put(run.Enemies);
         Put(run.Incoming);Put(run.Level);Put(run.UpgradeCost);Put(run.Kills);Put(B.Tick);
-        Put(B.Ready);Put(B.BurnUntil);Point(B.Fire);Put(run.Selected);Put(run.Price);
+        Put(B.Ready);Put(B.BurnUntil);Point(B.Fire);Put(run.Archers);Put(run.Price);
         Put(run.Length);Put(structures);Put(units);Put(B.Flying);Put(B.Alive);
         for(int i=0;i<run.Length;i++) Put(run.Preview[i]);
         for(int i=0;i<structures;i++)

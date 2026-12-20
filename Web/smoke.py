@@ -17,10 +17,10 @@ with sync_playwright() as runner:
         page.locator("#begin").wait_for()
         page.wait_for_function("!!navigator.serviceWorker.controller")
         page.locator("#tool3").tap()
-        page.touchscreen.tap(408, 216)
+        assert page.locator("#tool6").count() == 0
         assert page.locator("#friends").text_content() == "13"
         page.locator("#menu").tap()
-        page.get_by_text("Undo build", exact=True).tap()
+        page.get_by_text("Undo order", exact=True).tap()
         assert page.locator("#friends").text_content() == "12"
         page.locator("#tool1").tap()
         page.mouse.move(392, 156)
@@ -29,11 +29,16 @@ with sync_playwright() as runner:
         page.mouse.up()
         gold = page.locator("#cash").text_content()
         assert gold == "1,325", gold
+        page.locator("#tool4").tap()
+        assert page.locator("#friends").text_content() == "13"
+        gold = page.locator("#cash").text_content()
+        assert gold == "1,290"
         server.shutdown()
 
     page.reload()
     page.locator("#begin").wait_for()
     assert page.locator("#cash").text_content() == gold
+    assert page.locator("#friends").text_content() == "13"
     page.locator("#begin").tap()
     page.locator("#pause").tap()
     page.locator("#aim").tap()

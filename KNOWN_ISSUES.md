@@ -7,7 +7,7 @@
 
 ## Defender slice
 
-- The HUD uses Unity IMGUI. Readability, touch precision, rendering cost and iOS file replacement require device checks. A radius around the keep represents capture. Troops have local combat and hold orders. No automatic reinforcement or wall-top orders yet.
+- The HUD uses Unity IMGUI. Readability, touch precision, rendering cost and iOS file replacement require device checks. A radius around the keep represents capture. Troops automatically deploy and intercept. A completely enclosed section may isolate troops until attackers break through. No wall-top orders yet.
 - Milestone rewards, permanent unlocks, sound and final art are pending. The forge currently has four damage tiers. Balance is provisional. The checkpoint restarts an interrupted wave and cannot resume a projectile in flight.
 - The automatic iPhone API build excludes the Unity editor, shader compiler, native linker and signing. It cannot produce an installable app.
 

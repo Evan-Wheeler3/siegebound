@@ -122,22 +122,58 @@ namespace Siegebound
                         int c = (t == 0 ? 91 : 4) * Width + x;
                         if (!Blocked(c)) { d[c] = 0; queued[c] = true; queue[end++] = c; }
                     }
-                for (int k = 0; k < end; k++)
+                Flood(d, end, defense, false);
+            }
+        }
+
+        // One shared intercept field for the whole garrison, bounded to the south bank.
+        internal void Rally()
+        {
+            int[] d = distance[0];
+            Array.Fill(d, int.MaxValue);
+            int end = 0;
+            for (int i = Defender.Slots; i < Used; i++)
+            {
+                ref Soldier enemy = ref Army[i];
+                if (enemy.HP <= 0 || enemy.Position.Y >= 100) continue;
+                int c = Cell(enemy.Position);
+                if (queued[c]) continue;
+                queue[end++] = c;
+                queued[c] = true;
+                d[c] = 0;
+            }
+            if (end == 0)
+            {
+                for (int x = 42; x <= 54; x++)
                 {
-                    int c = queue[k % Cells];
-                    queued[c] = false;
-                    foreach (int s in steps)
-                    {
-                        int n = c + s;
-                        if (n < Width || n >= Cells - Width || n % Width == 0 || n % Width == Width - 1 ||
-                           Land[n] == Ground.Water || (!defense && Walls[n] != 0)) continue;
-                        int cost = d[c] + effort[n] + (defense ? Walls[n] : 0);
-                        if (cost >= d[n]) continue;
-                        d[n] = cost;
-                        if (queued[n]) continue;
-                        queued[n] = true;
-                        queue[end++ % Cells] = n;
-                    }
+                    int c = 46 * Width + x;
+                    if (Blocked(c)) continue;
+                    d[c] = 0;
+                    queued[c] = true;
+                    queue[end++] = c;
+                }
+            }
+            Flood(d, end, false, true);
+        }
+
+        void Flood(int[] d, int end, bool attackWalls, bool rally)
+        {
+            for (int k = 0; k < end; k++)
+            {
+                int c = queue[k % Cells];
+                queued[c] = false;
+                foreach (int s in steps)
+                {
+                    int n = c + s;
+                    if (rally && (n < Width * 26 || n >= Width * 50 || n % Width < 27 || n % Width > 69)) continue;
+                    if (n < Width || n >= Cells - Width || n % Width == 0 || n % Width == Width - 1 ||
+                       Land[n] == Ground.Water || (!attackWalls && Walls[n] != 0)) continue;
+                    int cost = d[c] + effort[n] + (attackWalls ? Walls[n] : 0);
+                    if (cost >= d[n]) continue;
+                    d[n] = cost;
+                    if (queued[n]) continue;
+                    queued[n] = true;
+                    queue[end++ % Cells] = n;
                 }
             }
         }
@@ -161,7 +197,7 @@ namespace Siegebound
                     Walls[c] = Math.Max(0, Walls[c] - (V.DistanceSquared(Center(c), p) <= 16 ? 150 : 70));
                     if (Walls[c] == 0) { Breaches++; dirty = true; }
                 }
-            if (dirty) Rebuild();
+            if (dirty) { Rebuild(); if (defense) Rally(); }
             for (int i = 0; i < Used; i++)
             {
                 ref Soldier a = ref Army[i];
@@ -199,7 +235,7 @@ namespace Siegebound
             }
             for (int i = 0; i < Used; i++)
                 if (Army[i].HP > 0 && Mode != Trial.Idle) Act(i);
-            if (broken) { Rebuild(); broken = false; }
+            if (broken) { Rebuild(); Rally(); broken = false; }
             for (int i = 0; i < Used; i++)
             {
                 ref Soldier a = ref Army[i];
@@ -248,12 +284,12 @@ namespace Siegebound
                     a.Ready = Tick + (a.Bow ? 36 : 18);
                 }
             }
-            else if (!defense || a.Team != 0)
+            else if (!defense || a.Team != 0 || !a.Bow || distance[0][c] > 30)
             {
                 int[] d = distance[a.Team];
                 int dest = c;
                 foreach (int s in steps) if (d[c + s] < d[dest]) dest = c + s;
-                if (defense && Walls[dest] > 0)
+                if (defense && a.Team == 1 && Walls[dest] > 0)
                 {
                     if (Tick >= a.Ready)
                     {

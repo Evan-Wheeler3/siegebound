@@ -64,13 +64,18 @@ async function boot(){
  function tool(n){
   pointers.clear()
   F.Cancel();mode=n;mark=null;refresh()
-  notify(['Drag to pan · Pinch to zoom and rotate','Drag across empty ground. Release to build.','Tap clear ground to place an arrow tower.','Tap to station a guard.','Tap to station an archer.','Tap damaged stonework or rubble.','Tap a blue soldier, then its new position.','Tap the field to aim. The blast can hit allies.'][n])
+  notify(['Drag to pan · Pinch to zoom and rotate','Drag across empty ground. Release to build.','Tap clear ground to place an arrow tower.','','','Tap damaged stonework or rubble.','','Tap the field to aim. The blast can hit allies.'][n])
  }
- const labels=['Pan','Wall','Tower','Guard','Bow','Repair','Move','Forge']
+ const labels=['Pan','Wall','Tower','+ Guard','+ Bow','Repair','','Forge']
  const costs=[0,25,150,25,35,0,0,150]
  for(let i=0;i<8;i++){
+  if(i===6)continue
   button('planning','tool'+i,icon(paths[i])+'<span>'+labels[i]+'</span><em>'+(costs[i]||'')+'</em>',()=>{
-   if(i===7){
+   if(i===3||i===4){
+    mode=0;F.Cancel()
+    if(F.Recruit(i)){save(true);tone(330,520,.13)}
+    refresh();notify(F.Message())
+   }else if(i===7){
     if(F.Forge()){save(true);tone(300,700,.23)}
     notify(F.Message());refresh()
    }else tool(mode===i?0:i)
@@ -78,13 +83,13 @@ async function boot(){
  }
  const begin=button('planning','begin','Begin wave',()=>{
   save();undo.length=0;F.Begin();speed=1;paused=false;lag=0;tool(0)
-  tone(140,260,.7,.18);notify('Hold the gold keep. Aim the catapult at the bridges.')
+  tone(140,260,.7,.18);notify(state[3]+' deployed · Aim the catapult at the bridges.')
  })
  begin.className='primary'
  $('home').innerHTML=icon('M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0')
  $('menu').innerHTML=icon('M3 5h18M3 12h18M3 19h18')
  $('home').onclick=()=>{world.center();dirty=true}
- $('help').onclick=()=>modal('Defend the gold keep','Build on flat ground south of the river. Drag walls, then tap to buy towers and troops. Move repositions a soldier. Forge strengthens attacks. When the wave starts, red troops can breach walls. Aim ahead of them and allow 1.2 seconds for the shot. Drag to pan, pinch to zoom, twist to turn. The menu includes undo and restart.',[['Got it',close]])
+ $('help').onclick=()=>modal('Defend the gold keep','Build on flat ground south of the river. Drag walls and tap to place towers. Each tap on + Guard or + Bow recruits one soldier. They deploy automatically each wave. Survivors keep their health. Replace losses between waves. Forge strengthens attacks. When the wave starts, red troops can breach walls. Aim ahead of them and allow 1.2 seconds for the shot. Drag to pan, pinch to zoom, twist to turn. The menu includes undo and restart.',[['Got it',close]])
  $('menu').onclick=menu
  function close(){$('curtain').hidden=true;last=performance.now();dirty=true}
  function restart(){
@@ -93,7 +98,7 @@ async function boot(){
  }
  function menu(){
   const actions=[['Resume',close]]
-  if(!state[0]&&undo.length)actions.push(['Undo build',()=>{F.Reset(undo.pop());save();tool(0);close();notify('Last order undone.') }])
+  if(!state[0]&&undo.length)actions.push(['Undo order',()=>{F.Reset(undo.pop());save();tool(0);close();notify('Last order undone.') }])
   actions.push([muted?'Sound on':'Sound off',()=>{muted=!muted;menu()}],['Restart',()=>modal('Abandon this run?','Your current castle and army will be lost.',[['Keep playing',close],['New run',restart]])])
   modal('Twin Bridges','Best wave held · '+best+'    /    Kills · '+state[8]+'    /    Forge · '+state[6]+(storage?'    /    Saves before each wave':'    /    Storage disabled'),actions)
  }
@@ -112,7 +117,9 @@ async function boot(){
   $('wave').textContent='Wave '+s[1];$('cash').textContent=s[2].toLocaleString()
   $('friends').textContent=s[3];$('reds').textContent=s[0]?s[4]:s[5]
   $('threat').textContent=s[0]?'Enemies':'Incoming'
-  for(let i=0;i<7;i++)$('tool'+i).classList.toggle('active',mode===i)
+  for(let i=0;i<6;i++)$('tool'+i).classList.toggle('active',mode===i)
+  $('tool3').querySelector('span').textContent='+ Guard ('+(s[3]-s[14])+')'
+  $('tool4').querySelector('span').textContent='+ Bow ('+s[14]+')'
   $('tool7').lastChild.textContent=s[6]===4?'Max':s[7]
   $('speed').textContent=speed+'×';$('pause').textContent=paused?'Resume':'Pause'
   $('aim').textContent=mode===7?'Cancel aim':'Aim catapult'
@@ -131,7 +138,7 @@ async function boot(){
   origin??=p[2]
   valid=F.Plan(mode,origin,p[2],commit);refresh()
   if(commit){
-   if(valid&&state[14]<0){save(true);tone(176,88,.14,.18)}
+   if(valid){save(true);tone(176,88,.14,.18)}
    notify(F.Message())
   }else if(state[16])notify(valid?labels[mode]+' · '+state[15]+' gold':F.Message(),1800)
  }
@@ -194,7 +201,7 @@ async function boot(){
  }
  if(!saved)save()
  $('hud').hidden=false;refresh();close()
- notify(!storage?'Storage unavailable. Progress lasts for this tab.':saved&&state[1]>1?'Castle restored.':'Protect the gold keep. Build south of the river.',5000)
+ notify(!storage?'Storage unavailable. Progress lasts for this tab.':saved&&state[1]>1?'Castle restored.':'Tap + Guard or + Bow. Troops deploy automatically.',5000)
  requestAnimationFrame(frame)
 }
 boot().catch(e=>{console.error(e);modal('Could not load the field',String(e.message),[['Retry',()=>location.reload()]])})

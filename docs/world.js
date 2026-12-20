@@ -246,7 +246,6 @@ export function battlefield(canvas,map){
   for(let n=0;n<a[18];n++,k+=11){
    const i=a[k],type=a[k+1],dead=a[k+6]<=0,age=dead?(now-a[k+7])/25:0
    let x=(a[k+2]*(1-alpha)+a[k+4]*alpha)/100,z=(a[k+3]*(1-alpha)+a[k+5]*alpha)/100
-   if(i===a[14])ghost[0].add(x,.22,z)
    const vel=Math.hypot(a[k+8],a[k+9])*.01
    let h=altitude(x,z)+(map[Math.floor(z/2)*96+Math.floor(x/2)]===4?.2:0)
    if(dead){x+=a[k+8]*.006*age;z+=a[k+9]*.006*age;h+=vel*age*(1-age)}

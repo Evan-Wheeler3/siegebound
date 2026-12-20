@@ -8,7 +8,7 @@ A touch-first 3D siege game for the browser. The web app runs the Defender C# si
 
 Open the play link in Safari and turn the phone sideways. To install the web app, choose Share → Add to Home Screen. Load once online for offline caching. Save storage depends on the browser profile and may be separate in the Home Screen app. The menu has Undo, sound and restart. Tap ? for the controls.
 
-Begin with 1,500 gold, six guards, six archers and a keep. Drag **Wall** horizontally or vertically across empty ground. The outline previews the cost. Release to purchase, or drag into the toolbar to cancel. Tap **Tower**, **Guard** or **Bow** and then a position to buy. Use **Move** to select a blue soldier and tap a second location. **Repair** restores one damaged or collapsed section. **Forge** improves attacks for the run.
+Begin with 1,500 gold, six guards, six archers and a keep. Drag **Wall** horizontally or vertically across empty ground. The outline previews the cost. Release to purchase, or drag into the toolbar to cancel. Tap **Tower** and then its position. Each tap on **+ Guard** (25 gold) or **+ Bow** (35 gold) adds one troop to your roster. When you begin a wave, guards and archers deploy automatically near the keep and advance toward the fight. Casualties are permanent and survivors keep their remaining health. **Repair** restores one damaged or collapsed section. **Forge** improves attacks for the run.
 
 Tap **Begin wave** to fight. The enemy can choose an opening or break masonry. Protect the gold flag. Use **Aim catapult** to place the blast ring and **Fire** to launch. A stone takes 1.2 seconds to land and can damage your own walls and troops. Pan with one finger in Pan mode and pinch or rotate with two. Use **Center** to return to the keep.
 

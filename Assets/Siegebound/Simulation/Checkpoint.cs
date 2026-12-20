@@ -6,7 +6,7 @@ namespace Siegebound
 {
     public sealed partial class Defender
     {
-        const int Version = 1;
+        const int Version = 2;
         const int Signature = 0x53494745;
 
         // Only stable planning boundaries are persisted. Mid-wave termination
@@ -37,8 +37,6 @@ namespace Siegebound
                     ref Soldier a = ref Field.Army[i];
                     if (a.HP <= 0) continue;
                     writer.Write(i);
-                    writer.Write(a.Position.X);
-                    writer.Write(a.Position.Y);
                     writer.Write(a.HP);
                     writer.Write(a.Bow);
                 }
@@ -71,14 +69,17 @@ namespace Siegebound
 
         static Defender Read(BinaryReader input)
         {
-            if (input.ReadInt32() != Signature || input.ReadInt32() != Version) return null;
+            if (input.ReadInt32() != Signature) return null;
+            int version = input.ReadInt32();
+            if (version != 1 && version != Version) return null;
             var run = new Defender
             {
                 Wave = input.ReadInt32(),
                 Gold = input.ReadInt32(),
                 Level = input.ReadInt32(),
                 Kills = input.ReadInt32(),
-                Friends = 0
+                Friends = 0,
+                Archers = 0
             };
             if (run.Wave < 1 || run.Gold < 0 || run.Level < 0 || run.Level > 4 || run.Kills < 0) return null;
             Battle field = run.Field;
@@ -98,14 +99,12 @@ namespace Siegebound
             }
             for (int i = input.ReadInt32(); i != -1; i = input.ReadInt32())
             {
-                V p = new V(input.ReadSingle(), input.ReadSingle());
+                // Version one stored manual deployment coordinates. Preserve HP and class.
+                if (version == 1) { input.ReadSingle(); input.ReadSingle(); }
                 int hp = input.ReadInt32();
                 bool bow = input.ReadBoolean();
-                if (i < 0 || i >= Slots || field.Army[i].HP > 0 || hp <= 0 || hp > 100 ||
-                    !(p.X >= 2 && p.X < 190 && p.Y >= 2 && p.Y < 190) || !field.Fits(p)) return null;
-                run.Deploy(i, p, bow);
-                field.Army[i].HP = hp;
-                run.Friends++;
+                if (i < 0 || i >= Slots || field.Army[i].HP > 0 || hp <= 0 || hp > 100) return null;
+                run.Enlist(i, bow, hp);
             }
             if (input.ReadInt32() != Signature || input.BaseStream.Position != input.BaseStream.Length) return null;
             field.Rebuild();

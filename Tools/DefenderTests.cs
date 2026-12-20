@@ -15,8 +15,7 @@ static class DefenderTests
         run.Field.Walls[start] = 40;
         Verify(run.Plan(Order.Repair, start, start, true) && run.Field.Walls[start] == 120 && run.Gold == 1312, "repair");
         Verify(!run.Plan(Order.Tower, Defender.Keep, Defender.Keep, true), "protect keep");
-        Verify(run.Plan(Order.Move, Tile(46, 45), Tile(46, 45), true) && run.Plan(Order.Move, Tile(46, 42), Tile(46, 42), true), "move");
-        Verify(run.Plan(Order.Archer, Tile(48, 43), Tile(48, 43), true) == false, "occupied");
+        Verify(run.Field.Used == 0 && !run.Plan(Order.Guard, start, start, true), "no manual deployment");
         for (int x = 43; x <= 53; x++) Verify(run.Plan(Order.Tower, Tile(x, 46), Tile(x, 46), true) == (x <= 50), "budget");
         run.Begin();
         Verify(!run.Plan(Order.Wall, start, end, true), "assault lock");
@@ -51,9 +50,27 @@ static class DefenderTests
             if (run.State == Phase.Planning && wave < 6) run.Begin();
         }
         var recruits = new Defender();
-        Verify(recruits.Plan(Order.Guard, Tile(46, 41), Tile(46, 41), true) &&
-            recruits.Plan(Order.Archer, Tile(47, 41), Tile(47, 41), true) &&
-            recruits.Gold == 1440 && recruits.Friends == 14, "paid recruitment");
+        Verify(recruits.Recruit(Order.Guard) && recruits.Recruit(Order.Archer) &&
+            recruits.Gold == 1440 && recruits.Guards == 7 && recruits.Archers == 7 && recruits.Field.Used == 0, "reserve purchase");
+        Verify(recruits.Plan(Order.Wall, Tile(48, 37), Tile(48, 37), true), "build on deployment tile");
+        recruits.Begin();
+        Verify(!recruits.Recruit(Order.Guard) && recruits.Friends == 14, "no combat purchases");
+        for (int i = 0; i < 14; i++)
+            Verify(recruits.Field.Fits(recruits.Field.Army[i].Position), "deployment avoids masonry");
+        float initial = recruits.Field.Army[0].Position.Y;
+        for (int i = 0; i < 40; i++) recruits.Step();
+        Verify(recruits.Field.Army[0].Position.Y > initial + 1, "guards advance");
+        // Resolve a controlled end of wave with one casualty and one wounded archer.
+        recruits.Field.Army[0].HP = 0;
+        recruits.Field.Army[6].HP = 31;
+        for (int i = Defender.Slots; i < recruits.Field.Used; i++) recruits.Field.Army[i].HP = 0;
+        recruits.Field.Alive = 13;
+        recruits.Field.Flying = 0;
+        recruits.Step();
+        Verify(recruits.State == Phase.Planning && recruits.Guards == 6 && recruits.Archers == 7 && recruits.Field.Used == 0, "casualties persist");
+        Verify(recruits.Recruit(Order.Guard), "replace loss");
+        recruits.Begin();
+        Verify(recruits.Field.Army[6].HP == 31 && recruits.Field.Army[0].HP == 100 && recruits.Friends == 14, "no free healing");
         var loss = new Defender();
         Array.Clear(loss.Field.Walls);
         Array.Clear(loss.Field.Army);

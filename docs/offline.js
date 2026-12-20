@@ -1,4 +1,4 @@
-const revision="77867052e9912151"
+const revision="d5c479a4d4ab2642"
 const assets=["index.html", "game.js", "world.js", "game.css", "lib/three.js", "icon.svg", "icon.png", "game.webmanifest", "_framework/Field.wasm", "_framework/System.Numerics.Vectors.wasm", "_framework/System.Private.CoreLib.wasm", "_framework/System.Runtime.InteropServices.JavaScript.wasm", "_framework/System.Runtime.wasm", "_framework/blazor.boot.json", "_framework/dotnet.js", "_framework/dotnet.native.8.0.34.1fbdq40gow.js", "_framework/dotnet.native.wasm", "_framework/dotnet.runtime.8.0.34.n46j5z1e8f.js"]
 const prefix='siegebound-twin-bridges-'
 const cacheName=prefix+revision

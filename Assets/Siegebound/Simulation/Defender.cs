@@ -4,7 +4,7 @@ using V = System.Numerics.Vector2;
 namespace Siegebound
 {
     public enum Phase { Planning, Assault, Fallen }
-    public enum Order { Pan, Wall, Tower, Guard, Archer, Repair, Move, Aim }
+    public enum Order { Pan, Wall, Tower, Guard, Archer, Repair, Aim }
     public sealed partial class Defender
     {
         public const int Keep = 35 * Battle.Width + 48, Slots = 128;
@@ -20,7 +20,9 @@ namespace Siegebound
         public int Kills { get; private set; }
         public int Level { get; private set; }
         public int UpgradeCost => 150 + Level * 75;
-        public int Selected { get; private set; } = -1;
+        public int Archers { get; private set; }
+        public int Guards => Friends - Archers;
+        int deployed;
         public string Message { get; private set; } = "Defend the gold keep. Build south of the river.";
         public readonly int[] Preview = new int[Battle.Width];
         public int Length { get; private set; }
@@ -30,28 +32,66 @@ namespace Siegebound
 
         public Defender()
         {
-            for (int i = 0; i < 12; i++)
-                Deploy(i, new V(92 + i % 6 * 2, i < 6 ? 91 : 87), i >= 6);
-            Friends = 12;
+            Field.Used = 0;
+            for (int i = 0; i < 12; i++) Enlist(i, i >= 6, 100);
         }
 
-        void Deploy(int i, V point, bool bow)
+        // Planning slots contain only roster data. No unit occupies the map until Begin.
+        void Enlist(int slot, bool bow, int hp)
         {
-            Field.Army[i] = new Soldier { HP = 100, Position = point, Previous = point, Bow = bow, Target = -1 };
-            Field.Alive++;
+            Field.Army[slot] = new Soldier { HP = hp, Bow = bow, Target = -1 };
+            Friends++;
+            if (bow) Archers++;
+        }
+
+        public bool Recruit(Order action)
+        {
+            if (State != Phase.Planning || (action != Order.Guard && action != Order.Archer)) return false;
+            Cancel();
+            bool bow = action == Order.Archer;
+            int cost = bow ? ArcherCost : GuardCost;
+            int slot = Array.FindIndex(Field.Army, 0, Slots, s => s.HP <= 0);
+            if (slot < 0) return Fail("Garrison full.");
+            if (Gold < cost) return Fail("Not enough gold.");
+            Gold -= cost;
+            Enlist(slot, bow, 100);
+            Message = $"+1 {action} · {Guards} guards and {Archers} archers ready";
+            return true;
+        }
+
+        void Muster()
+        {
+            // Fill ranks from the keep toward the river, skipping player masonry.
+            // Four distinct positions per two-metre tile, guards in the front ranks.
+            int rank = 0;
+            for (int pass = 0; pass < 2; pass++)
+                for (int i = 0; i < Slots; i++)
+                {
+                    ref Soldier a = ref Field.Army[i];
+                    if (a.HP <= 0 || a.Bow != (pass == 0)) continue;
+                    V point;
+                    do
+                    {
+                        int file = rank % 10;
+                        int offset = (file % 2 == 0 ? 1 : -1) * ((file + 1) / 2);
+                        int row = rank / 10;
+                        // Overflow uses the permanently clear approach south of the build zone.
+                        float z = row < 20 ? 75.5f + row : 63.5f - (row - 20);
+                        point = new V(97.5f + offset, z);
+                        rank++;
+                    } while (!Field.Fits(point));
+                    a = new Soldier { HP = a.HP, Bow = a.Bow, Target = -1, Position = point, Previous = point };
+                }
+            deployed = Friends;
         }
 
         bool Fail(string reason) { Message = reason; return false; }
-        public void Cancel() { Selected = -1; Length = 0; Price = 0; }
-        bool Free(int cell, int except = -1)
+        public void Cancel() { Length = 0; Price = 0; }
+        bool Free(int cell)
         {
             V p = Battle.Center(cell);
-            if (Field.Blocked(cell) || Field.Land[cell] == Ground.Bridge ||
-                Field.Height(p) > .1f || V.DistanceSquared(p, Battle.Center(Keep)) < 16) return false;
-            for (int i = 0; i < Slots; i++)
-                if (i != except && Field.Army[i].HP > 0 && V.DistanceSquared(p, Field.Army[i].Position) < 2.25f)
-                    return false;
-            return true;
+            return !Field.Blocked(cell) && Field.Land[cell] != Ground.Bridge &&
+                Field.Height(p) <= .1f && V.DistanceSquared(p, Battle.Center(Keep)) >= 16;
         }
 
         public bool Plan(Order action, int start, int end, bool commit)
@@ -62,15 +102,6 @@ namespace Siegebound
             int dz = end / Battle.Width - start / Battle.Width;
             int step = Math.Abs(dx) >= Math.Abs(dz) ? Math.Sign(dx) : Math.Sign(dz) * Battle.Width;
             int count = action == Order.Wall ? 1 + Math.Max(Math.Abs(dx), Math.Abs(dz)) : 1;
-            if (action == Order.Move && Selected < 0)
-            {
-                if (!commit) return false;
-                for (int i = 0; i < Slots; i++)
-                    if (Field.Army[i].HP > 0 && V.DistanceSquared(Field.Army[i].Position, Battle.Center(end)) < 2.1f)
-                    { Selected = i; Message = "Tap a new defensive position."; return true; }
-                return Fail("Tap a blue soldier first.");
-            }
-            int slot = Array.FindIndex(Field.Army, 0, Slots, s => s.HP <= 0);
             for (int i = 0; i < count; i++)
             {
                 int c = action == Order.Wall ? start + i * step : end;
@@ -85,19 +116,15 @@ namespace Siegebound
                     Price = Math.Max(1, (int)Math.Ceiling(lost * (Field.Original[c] == 240 ? .5 : .16)));
                     continue;
                 }
-                if (!Free(c, action == Order.Move ? Selected : -1)) return Fail("Occupied, steep or too near the keep.");
+                if (!Free(c)) return Fail("Occupied, steep or too near the keep.");
                 switch (action)
                 {
                     case Order.Wall: Price += WallCost; break;
                     case Order.Tower: Price = TowerCost; break;
-                    case Order.Guard: Price = GuardCost; break;
-                    case Order.Archer: Price = ArcherCost; break;
-                    case Order.Move: break;
                     default: return false;
                 }
             }
             if (Price > Gold) return Fail("Not enough gold.");
-            if ((action == Order.Guard || action == Order.Archer) && slot < 0) return Fail("Garrison full.");
             if (!commit) return true;
             Gold -= Price;
             for (int i = 0; i < Length; i++)
@@ -106,14 +133,8 @@ namespace Siegebound
                 if (action == Order.Repair) Field.Walls[c] = Field.Original[c];
                 else if (action == Order.Wall || action == Order.Tower)
                     Field.Walls[c] = Field.Original[c] = action == Order.Wall ? 120 : 240;
-                else if (action == Order.Move)
-                {
-                    ref Soldier a = ref Field.Army[Selected];
-                    a.Previous = a.Position = Battle.Center(c);
-                }
-                else { Deploy(slot, Battle.Center(c), action == Order.Archer); Friends++; }
             }
-            Message = Price == 0 ? "Position assigned." : $"{action}  −{Price} gold";
+            Message = $"{action}  −{Price} gold";
             Cancel();
             return true;
         }
@@ -131,6 +152,7 @@ namespace Siegebound
         {
             if (State != Phase.Planning) return;
             Cancel();
+            Muster();
             Enemies = Incoming;
             towerCount = 0;
             for (int c = 0; c < Battle.Cells; c++)
@@ -157,6 +179,7 @@ namespace Siegebound
             }
             Field.Used = Slots + Enemies;
             Field.Alive = Friends + Enemies;
+            Field.Rally();
             State = Phase.Assault;
             Message = "Stop the red army before it reaches the keep.";
         }
@@ -193,6 +216,7 @@ namespace Siegebound
         {
             if (State != Phase.Assault) return;
             if (Field.Tick % 23 == 0) TowerVolley();
+            if (Field.Tick % 12 == 0 && Friends > 0) Field.Rally();
             Field.Step();
             int reds = 0;
             bool captured = false;
@@ -207,22 +231,22 @@ namespace Siegebound
             Gold += (Enemies - reds) * 2;
             Enemies = reds;
             Friends = Field.Alive - reds;
+            Archers = 0;
+            for (int i = 0; i < Slots; i++)
+                if (Field.Army[i].HP > 0 && Field.Army[i].Bow) Archers++;
             if (captured) { State = Phase.Fallen; Message = "The keep has fallen."; return; }
             if (reds != 0 || Field.Flying != 0 || Field.Tick < Field.BurnUntil) return;
             int bonus = 120 + Wave * 15;
             Gold += bonus;
-            Message = $"Wave {Wave} held!  +{bonus} gold";
+            Message = $"Wave {Wave} held!  +{bonus} gold · {deployed - Friends} lost · {Friends} ready";
             Wave++;
             Field.Ready = Field.Tick;
             for (int i = 0; i < Slots; i++)
             {
                 ref Soldier a = ref Field.Army[i];
-                a.Target = -1;
-                a.Steer = a.Velocity = V.Zero;
-                a.Ready = Field.Tick;
-                a.Previous = a.Position;
+                a = a.HP > 0 ? new Soldier { HP = a.HP, Bow = a.Bow, Target = -1 } : default;
             }
-            Field.Used = Slots;
+            Field.Alive = Field.Used = 0;
             State = Phase.Planning;
         }
     }

@@ -58,6 +58,9 @@ h1{font:normal 27px Georgia;letter-spacing:2px;color:var(--gold);margin:10px 0}
 }
 @media(max-width:680px){.banner{display:none}.stats{flex:1;justify-content:space-evenly}.stats div{min-width:auto}.dock button em{display:block}#notice{bottom:calc(max(6px,env(safe-area-inset-bottom)) + 70px)}}
 @media(max-width:545px){
- header{flex-wrap:wrap;justify-content:center}.stats{flex-basis:100%}.controls{margin-left:auto}#planning{display:grid;grid-template-columns:repeat(5,1fr)}.dock button em{display:inline}#begin{grid-column:span 2}#notice{bottom:calc(max(6px,env(safe-area-inset-bottom)) + 115px)}
+ header{flex-wrap:wrap;justify-content:center}.stats{flex-basis:100%}.controls{margin-left:auto}#planning{display:grid;grid-template-columns:repeat(4,1fr)}.dock button em{display:inline}#begin{grid-column:span 1}#notice{bottom:calc(max(6px,env(safe-area-inset-bottom)) + 115px)}
  #assault button,#assault #aim,#assault #fire{min-width:52px;font-size:12px;flex:auto;padding:4px 9px}
 }
+
+#tool3,#tool4{flex-grow:1.45}#tool3 em,#tool4 em{display:block;margin:0}#tool3 svg,#tool4 svg{height:16px;margin:0 auto}#planning button{white-space:nowrap}
+@media(max-width:545px){#planning button{font-size:10px}#planning #begin{font-size:11px}}

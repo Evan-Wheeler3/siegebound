@@ -9,7 +9,7 @@ namespace Siegebound
         Order order;
         int firstCell = -1, speed = 1, record;
         bool valid, confirm;
-        static readonly string[] Tools = { "Pan", "Wall 25", "Tower 150", "Guard 25", "Bow 35", "Repair", "Move" };
+        static readonly string[] Tools = { "Pan", "Wall 25", "Tower 150", "+ Guard 25", "+ Bow 35", "Repair" };
         static readonly Color Ink = new Color(.048f, .11f, .12f, .96f);
         static readonly Color Brass = new Color(1, .79f, .35f);
         static readonly Color Teal = new Color(.12f, .47f, .43f);
@@ -104,7 +104,7 @@ namespace Siegebound
             bool fallen = run.State == Phase.Fallen;
             Panel(new Rect(0, 0, w, 56), Ink);
             GUI.Label(new Rect(13, 0, w - 250, 28),
-                $"WAVE {run.Wave}     {run.Gold} GOLD     {run.Friends} GUARDS     {(planning ? run.Incoming : run.Enemies)} {(planning ? "INCOMING" : "ENEMIES")}", label);
+                $"WAVE {run.Wave}     {run.Gold} GOLD     {run.Friends} ALLIES     {(planning ? run.Incoming : run.Enemies)} {(planning ? "INCOMING" : "ENEMIES")}", label);
             string hint = run.Message;
             if (planning && drag && valid && run.Length > 0) hint = $"{order}   /   {run.Price} gold   /   Release to place";
             if (aim) hint = "Tap to aim. Fire damages both armies and your walls.";
@@ -129,9 +129,18 @@ namespace Siegebound
             if (planning)
             {
                 if (Key(w - 205, 3, 106, "Lab")) { Select(Order.Pan); confirm = true; }
-                float width = (w - 214) / 7;
+                float width = (w - 214) / Tools.Length;
                 for (int i = 0; i < Tools.Length; i++)
-                    if (Key(i * width, bottom, width - 3, Tools[i], (int)order == i)) Select((Order)i);
+                    if (Key(i * width, bottom, width - 3, Tools[i], (int)order == i))
+                    {
+                        Order action = (Order)i;
+                        if (action == Order.Guard || action == Order.Archer)
+                        {
+                            Select(Order.Pan);
+                            if (run.Recruit(action)) Checkpoint();
+                        }
+                        else Select(action);
+                    }
                 if (Key(w - 214, bottom, 103, run.Level == 4 ? "Max power" : $"Forge {run.UpgradeCost}") && run.Upgrade()) Checkpoint();
                 if (Key(w - 107, bottom, 107, "Begin wave", true))
                 {

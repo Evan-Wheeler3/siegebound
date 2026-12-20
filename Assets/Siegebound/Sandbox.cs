@@ -202,7 +202,7 @@ namespace Siegebound
                                     int cell = Battle.Cell(mark);
                                     if (firstCell < 0) firstCell = cell;
                                     valid = run.Plan(order, firstCell, cell, release);
-                                    if (release && valid && run.Selected < 0) Checkpoint();
+                                    if (release && valid) Checkpoint();
                                 }
                             }
                         }
@@ -226,7 +226,6 @@ namespace Siegebound
             if (run != null)
             {
                 models[17].Add(World(Battle.Center(Defender.Keep)));
-                if (run.Selected >= 0) models[18].Add(World(game.Army[run.Selected].Position));
                 if (drag && order != Order.Pan)
                     for (int i = 0; i < run.Length; i++)
                     {
