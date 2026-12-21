@@ -110,9 +110,10 @@ async function boot(){
  }
  function menu(){
   const actions=[['Resume',close]]
+  if(!state[0]&&storage)actions.push(['Update game',()=>location.assign('./refresh.html')])
   if(!state[0]&&undo.length)actions.push(['Undo order',()=>{F.Reset(undo.pop());save();tool(0);close();notify('Last order undone.') }])
   actions.push([muted?'Sound on':'Sound off',()=>{muted=!muted;menu()}],['Restart',()=>modal('Abandon this run?','Your current castle and army will be lost.',[['Keep playing',close],['New run',restart]])])
-  modal('Twin Bridges','Best wave held · '+best+'    /    Kills · '+state[8]+'    /    Forge · '+state[6]+(storage?'    /    Saves before each wave':'    /    Storage disabled'),actions)
+  modal('Twin Bridges · Endless','Best wave held · '+best+'    /    Kills · '+state[8]+'    /    Forge · '+state[6]+(storage?'    /    Saves before each wave':'    /    Storage disabled'),actions)
  }
  $('pause').onclick=()=>{paused=!paused;refresh()}
  $('speed').onclick=()=>{speed=speed===4?1:speed*2;refresh()}

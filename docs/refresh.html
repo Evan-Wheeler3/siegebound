@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Update SIEGEBOUND</title>
+<style>
+body{margin:0;background:#10282d;color:#fff1cf;display:grid;place-items:center;min-height:100svh;text-align:center;font:16px system-ui}
+h1{font: bold 24px Georgia;letter-spacing:.16em;color:#ffce7a}
+main{padding:20px;max-width:30em}a{color:#ffce7a;padding:12px;display:inline-block}
+</style>
+<main><h1>SIEGEBOUND</h1><p role="status">Updating game files… Your saved run stays on this device.</p>
+<div hidden><a href="refresh.html">Retry</a><a href="./">Return to game</a></div></main>
+<script>
+// Keep this navigation outside the offline asset list so even older workers pass it through.
+async function refresh(){
+ if(!navigator.serviceWorker)throw Error('Open this link in Safari with website storage enabled.')
+ const result=await fetch('./offline.js',{cache:'no-store'})
+ if(!result.ok)throw Error('Could not reach the game server.')
+ const expected=(await result.text()).match(/^const revision="([a-f0-9]+)"/)[1]
+ const sw=navigator.serviceWorker
+ const reg=await sw.register('./offline.js',{updateViaCache:'none'})
+ if(!reg.installing)await reg.update()
+ function check(){
+  if(!sw.controller)return
+  const channel=new MessageChannel()
+  channel.port1.onmessage=e=>{
+   if(e.data===expected)location.replace('./?updated='+expected)
+  }
+  sw.controller.postMessage('game-revision',[channel.port2])
+ }
+ sw.addEventListener('controllerchange',check)
+ check()
+}
+function fail(reason){
+ document.querySelector('p').textContent=reason
+ document.querySelector('div').hidden=false
+}
+setTimeout(()=>fail('Update still pending. Check your connection and retry.'),45000)
+refresh().catch(e=>fail(e.message))
+</script></html>
