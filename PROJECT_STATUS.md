@@ -1,5 +1,7 @@
 # Browser Defender
 
+Barracks, archers and forge levels can grow past the old limits. Enemy waves grow by 143 per wave after wave 65 and enter in groups of up to 5,000. The next group waits for projectiles and fire to clear. Linux Release regression results matched all 48 prior endpoint counts. A controlled wave 65 test checked group transitions. Mobile-sized WebKit checked 130 infantry and forge level 5 after offline restore. Physical iPhone performance, extreme roster sizes and native Unity remain unverified. Memory, local storage and integer ranges remain finite.
+
 Troops march through the keep door two at a time as space clears. Refill replaces lost guards for 50 gold, including during combat with a 15-second cooldown. Web barracks upgrades persist in version 3 saves. Older rosters retain their soldiers. Allies includes queued troops. Linux Release tests and all 48 benchmark endpoint comparisons passed. Local mobile-sized WebKit verified purchases, cooldown display, undo and offline restoration. Unity and physical iPhone remain unverified.
 
 The roster update removes manual troop placement and preserves wounded survivors across waves. Previous saves import their troop health and classes. Native Unity and physical phone checks for this update remain outstanding.

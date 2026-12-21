@@ -64,7 +64,7 @@ static class DefenderTests
         recruits.Field.Tick += 374;
         Verify(recruits.Recruit(Order.Guard) && recruits.Gold == 1165 && recruits.Guards == 30, "one for fifty");
         recruits.Field.Army[1].HP = 31;
-        for (int i = Defender.Slots; i < recruits.Field.Used; i++) recruits.Field.Army[i].HP = 0;
+        for (int i = recruits.Slots; i < recruits.Field.Used; i++) recruits.Field.Army[i].HP = 0;
         recruits.Field.Alive = 1;
         recruits.Step();
         Verify(recruits.State == Phase.Planning && recruits.Guards == 30 && recruits.Archers == 7, "keep queued survivors");
@@ -72,6 +72,32 @@ static class DefenderTests
         Verify(recruits.RefillSeconds == 0 && recruits.Field.Army[1].HP == 31, "reset cooldown and keep wounds");
         for (int i = 0; i < 60; i++) recruits.Step();
         Verify(recruits.Field.Army[1].Position.Y > 75, "guards advance");
+        // Start at a late planning checkpoint and cross both former ceilings.
+        try
+        {
+            using (var w = new BinaryWriter(File.Create(save)))
+                foreach (int n in new[] { 0x53494745, 3, 65, 10000, 4, 0, 120, -1, -1, 0x53494745 }) w.Write(n);
+            var late = Defender.Load(save);
+            Verify(late.Upgrade() && late.Level == 5 && late.Expand() && late.Capacity == 130, "unbounded upgrades");
+            late.Begin();
+            Verify(late.Enemies == 5017 && late.Field.Alive == 5000, "enemy reserves");
+            late.Field.Shots[0] = new Shot { Target = late.Slots, End = 10 };
+            late.Field.Flying = 1;
+            Verify(late.Recruit(Order.Guard) && late.Guards == 130 && late.Field.Shots[0].Target == late.Slots, "grow during combat");
+            late.Field.Flying = 0;
+            for (int group = 0; group < 2; group++)
+            {
+                for (int j = late.Slots; j < late.Field.Used; j++) late.Field.Army[j].HP = 0;
+                late.Field.Alive = late.Deployed;
+                late.Step();
+                if (group == 0) Verify(late.Enemies == 17 && late.Kills == 5000 && late.State == Phase.Assault, "second group");
+            }
+            Verify(late.Wave == 66 && late.Kills == 5017 && late.Incoming > 5017, "wave continues");
+            late.Save(save);
+            var loaded = Defender.Load(save);
+            Verify(loaded.Guards == 130 && loaded.Level == 5 && loaded.Expand() && loaded.Upgrade(), "restore and continue");
+        }
+        finally { File.Delete(save); File.Delete(save + ".prev"); }
         var loss = new Defender();
         Array.Clear(loss.Field.Walls);
         Array.Clear(loss.Field.Army);

@@ -141,7 +141,7 @@ namespace Siegebound
                         }
                         else Select(action);
                     }
-                if (Key(w - 214, bottom, 103, run.Level == 4 ? "Max power" : $"Forge {run.UpgradeCost}") && run.Upgrade()) Checkpoint();
+                if (Key(w - 214, bottom, 103, $"Forge {run.UpgradeCost}") && run.Upgrade()) Checkpoint();
                 if (Key(w - 107, bottom, 107, "Begin wave", true))
                 {
                     Select(Order.Pan);

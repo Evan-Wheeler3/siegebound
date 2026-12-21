@@ -46,13 +46,20 @@ export function battlefield(canvas,map){
    }
   }
  }
- function batch(g,max,mat=lit){
-  const m=new T.InstancedMesh(g,mat,max)
+ function batch(g,max,mat=lit,grow=false){
+  let m=new T.InstancedMesh(g,mat,max)
   m.frustumCulled=false;m.count=0;scene.add(m)
   return {
-   mesh:m,
+   get mesh(){return m},
    add(x,y,z,size=1,yaw=0,spin=0,stretch=1){
-    if(m.count>=max)return
+    if(m.count>=max){
+     if(!grow)return
+     max*=2
+     const bigger=new T.InstancedMesh(g,mat,max)
+     bigger.frustumCulled=false;bigger.count=m.count
+     bigger.instanceMatrix.array.set(m.instanceMatrix.array)
+     scene.remove(m);m.dispose();m=bigger;scene.add(m)
+    }
     dummy.position.set(x,y,-z);dummy.rotation.set(spin,yaw,0);dummy.scale.set(size,size*stretch,size)
     dummy.updateMatrix();m.setMatrixAt(m.count++,dummy.matrix)
    },
@@ -190,8 +197,8 @@ export function battlefield(canvas,map){
   }else s.box(-.24,.77,.25,.23,.85,.18,wood,.23)
   return s.finish()
  }
- const units=[0,1,2,3].map(i=>batch(miniature(i),i%2?5000:128))
- const feet=batch(shade,5128,shadowMat)
+ const units=[0,1,2,3].map(i=>batch(miniature(i),i%2?5000:128,lit,true))
+ const feet=batch(shade,5128,shadowMat,true)
  const spark=(color,max)=>batch(new T.IcosahedronGeometry(1),max,new T.MeshBasicMaterial({color}))
  const flames=spark(0xff681d,130),embers=spark(0xffda58,130),smoke=spark(0x756759,70),arrows=spark(0x412619,8192)
  const ghost=[0x43edbe,0xff4433].map(color=>batch(new T.BoxGeometry(1.95,.22,1.95),96,new T.MeshBasicMaterial({color,transparent:true,opacity:.83})))

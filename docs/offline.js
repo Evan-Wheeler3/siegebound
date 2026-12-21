@@ -1,5 +1,5 @@
-const revision="d273e7867d3bede1"
-const assets=["index.html", "game.js", "world.js", "game.css", "lib/three.js", "icon.svg", "icon.png", "game.webmanifest", "_framework/Field.wasm", "_framework/System.Numerics.Vectors.wasm", "_framework/System.Private.CoreLib.wasm", "_framework/System.Runtime.InteropServices.JavaScript.wasm", "_framework/System.Runtime.wasm", "_framework/blazor.boot.json", "_framework/dotnet.js", "_framework/dotnet.native.8.0.34.1fbdq40gow.js", "_framework/dotnet.native.wasm", "_framework/dotnet.runtime.8.0.34.n46j5z1e8f.js"]
+const revision="b572b57e1bf7d508"
+const assets=["index.html", "game.js", "world.js", "game.css", "lib/three.js", "icon.svg", "icon.png", "game.webmanifest", "_framework/Field.wasm", "_framework/System.Collections.wasm", "_framework/System.Numerics.Vectors.wasm", "_framework/System.Private.CoreLib.wasm", "_framework/System.Runtime.InteropServices.JavaScript.wasm", "_framework/System.Runtime.wasm", "_framework/blazor.boot.json", "_framework/dotnet.js", "_framework/dotnet.native.8.0.34.1fbdq40gow.js", "_framework/dotnet.native.wasm", "_framework/dotnet.runtime.8.0.34.n46j5z1e8f.js"]
 const prefix='siegebound-twin-bridges-'
 const cacheName=prefix+revision
 const root=self.registration.scope

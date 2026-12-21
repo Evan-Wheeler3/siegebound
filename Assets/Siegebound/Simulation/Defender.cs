@@ -7,26 +7,36 @@ namespace Siegebound
     public enum Order { Pan, Wall, Tower, Guard, Archer, Repair, Aim }
     public sealed partial class Defender
     {
-        public const int Keep = 35 * Battle.Width + 48, Slots = 128;
+        public const int Keep = 35 * Battle.Width + 48, InitialSlots = 128, GroupSize = 5000;
+        public int Slots => reserve.Length;
+        int pendingEnemies;
+        void EnsureSlots(int required)
+        {
+            if (required <= Slots) return;
+            int size = Math.Max(required, Slots * 2);
+            Array.Resize(ref reserve, size);
+            Field.Grow(size);
+        }
         public const int WallCost = 25, TowerCost = 150, RefillCost = 50, BarracksCost = 200, ArcherCost = 35;
         public readonly Battle Field = new Battle(2, Trial.Mixed, true);
         public Phase State { get; private set; }
         public int Gold { get; private set; } = 1500;
         public int Wave { get; private set; } = 1;
         public int Cleared => Wave - 1;
-        public int Incoming => Wave >= 66 ? 5000 : Math.Min(5000, 25 + (Wave - 1) * 14 + (Wave - 1) * (Wave - 1));
+        public int Incoming => Wave >= 65 ? 5017 + (Wave - 65) * 143 : 25 + (Wave - 1) * (Wave + 13);
         public int Enemies { get; private set; }
         public int Friends { get; private set; }
         public int Kills { get; private set; }
         public int Level { get; private set; }
         public int UpgradeCost => 150 + Level * 75;
         public int Archers { get; private set; }
+        public int Deployed => State == Phase.Assault ? Friends - waiting : 0;
         public int Guards => Friends - Archers;
         public int Capacity { get; private set; } = 20;
         int refillReady;
         public int RefillSeconds => State == Phase.Assault ? Math.Max(0, refillReady - Field.Tick + Battle.Hz - 1) / Battle.Hz : 0;
         int deployed, nextRank, waiting;
-        readonly Soldier[] reserve = new Soldier[Slots];
+        Soldier[] reserve = new Soldier[InitialSlots];
         public string Message { get; private set; } = "Defend the gold keep. Build south of the river.";
         public readonly int[] Preview = new int[Battle.Width];
         public int Length { get; private set; }
@@ -50,7 +60,7 @@ namespace Siegebound
 
         public bool Expand()
         {
-            if (State != Phase.Planning || Capacity + 10 + Archers > Slots) return Fail("Barracks at capacity.");
+            if (State != Phase.Planning) return false;
             if (Gold < BarracksCost) return Fail("Not enough gold.");
             Gold -= BarracksCost;
             Capacity += 10;
@@ -66,9 +76,9 @@ namespace Siegebound
             int count = bow ? 1 : Capacity - Guards;
             int cost = bow ? ArcherCost : RefillCost;
             if (count <= 0) return Fail("Infantry full.");
-            if (bow && Capacity + Archers >= Slots) return Fail("Garrison full.");
             if (!bow && RefillSeconds > 0) return Fail($"Refill in {RefillSeconds}s");
             if (Gold < cost) return Fail("Not enough gold.");
+            EnsureSlots(Friends + count);
             Gold -= cost;
             int left = count;
             for (int i = 0; i < Slots && left > 0; i++)
@@ -178,7 +188,7 @@ namespace Siegebound
 
         public bool Upgrade()
         {
-            if (State != Phase.Planning || Level >= 4 || Gold < UpgradeCost) return Fail("Upgrade unavailable.");
+            if (State != Phase.Planning || Gold < UpgradeCost) return Fail("Upgrade unavailable.");
             Gold -= UpgradeCost;
             Field.Power = ++Level;
             Message = "Stronger guards and arrows.";
@@ -199,7 +209,19 @@ namespace Siegebound
             for (int c = 0; c < Battle.Cells; c++)
                 if (Field.Original[c] == 240 && Field.Walls[c] > 0) towers[towerCount++] = c;
             Field.Rebuild();
-            for (int i = 0; i < Enemies; i++)
+            pendingEnemies = Enemies;
+            Field.Alive = 0;
+            SpawnGroup();
+            March();
+            State = Phase.Assault;
+            Message = "Stop the red army before it reaches the keep.";
+        }
+
+        void SpawnGroup()
+        {
+            int count = Math.Min(GroupSize, pendingEnemies);
+            pendingEnemies -= count;
+            for (int i = 0; i < count; i++)
             {
                 int lane = i % 2;
                 int rank = i / 2;
@@ -218,12 +240,9 @@ namespace Siegebound
                     Ready = Field.Tick + i % 11
                 };
             }
-            Field.Used = Slots + Enemies;
-            Field.Alive = Enemies;
-            March();
+            Field.Used = Slots + count;
+            Field.Alive += count;
             Field.Rally();
-            State = Phase.Assault;
-            Message = "Stop the red army before it reaches the keep.";
         }
 
         public bool Fire(V point) => State == Phase.Assault && Enemies > 0 && Field.Launch(point);
@@ -237,7 +256,7 @@ namespace Siegebound
                 V from = Battle.Center(c);
                 float best = 22 * 22;
                 int target = -1;
-                for (int j = Slots; j < Slots + Incoming; j++)
+                for (int j = Slots; j < Field.Used; j++)
                 {
                     if (Field.Army[j].HP <= 0) continue;
                     float d = V.DistanceSquared(from, Field.Army[j].Position);
@@ -263,22 +282,24 @@ namespace Siegebound
             Field.Step();
             int reds = 0;
             bool captured = false;
-            for (int i = Slots; i < Slots + Incoming; i++)
+            for (int i = Slots; i < Field.Used; i++)
             {
                 ref Soldier a = ref Field.Army[i];
                 if (a.HP <= 0) continue;
                 reds++;
                 if (V.DistanceSquared(a.Position, Battle.Center(Keep)) < 6.25f) captured = true;
             }
-            Kills += Enemies - reds;
-            Gold += (Enemies - reds) * 2;
-            Enemies = reds;
+            int fallen = Enemies - pendingEnemies - reds;
+            Kills += fallen;
+            Gold += fallen * 2;
+            Enemies = reds + pendingEnemies;
             Friends = Field.Alive - reds + waiting;
             Archers = 0;
             for (int i = 0; i < Slots; i++)
                 if ((Field.Army[i].HP > 0 && Field.Army[i].Bow) || (reserve[i].HP > 0 && reserve[i].Bow)) Archers++;
             if (captured) { State = Phase.Fallen; Message = "The keep has fallen."; return; }
             if (reds != 0 || Field.Flying != 0 || Field.Tick < Field.BurnUntil) return;
+            if (pendingEnemies > 0) { SpawnGroup(); return; }
             int bonus = 120 + Wave * 15;
             Gold += bonus;
             Message = $"Wave {Wave} held!  +{bonus} gold · {deployed - Friends} lost · {Friends} ready";

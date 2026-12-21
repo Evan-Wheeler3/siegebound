@@ -82,7 +82,7 @@ namespace Siegebound
                 Friends = 0,
                 Archers = 0
             };
-            if (run.Wave < 1 || run.Gold < 0 || run.Level < 0 || run.Level > 4 || run.Kills < 0) return null;
+            if (run.Wave < 1 || run.Gold < 0 || run.Level < 0 || run.Kills < 0) return null;
             if (version >= 3) run.Capacity = input.ReadInt32();
             Battle field = run.Field;
             field.Power = run.Level;
@@ -99,18 +99,21 @@ namespace Siegebound
                 field.Original[c] = max;
                 field.Walls[c] = hp;
             }
+            // Compact sparse saves. Never allocate based on an untrusted slot ID.
+            var seen = new System.Collections.Generic.HashSet<int>();
             for (int i = input.ReadInt32(); i != -1; i = input.ReadInt32())
             {
                 // Version one stored manual deployment coordinates. Preserve HP and class.
                 if (version == 1) { input.ReadSingle(); input.ReadSingle(); }
                 int hp = input.ReadInt32();
                 bool bow = input.ReadBoolean();
-                if (i < 0 || i >= Slots || field.Army[i].HP > 0 || hp <= 0 || hp > 100) return null;
-                run.Enlist(i, bow, hp);
+                if (i < 0 || !seen.Add(i) || hp <= 0 || hp > 100) return null;
+                run.EnsureSlots(run.Friends + 1);
+                run.Enlist(run.Friends, bow, hp);
             }
             if (input.ReadInt32() != Signature || input.BaseStream.Position != input.BaseStream.Length) return null;
-            if (version < 3) run.Capacity = Math.Min(Slots - run.Archers, Math.Max(20, run.Guards));
-            if (run.Capacity < run.Guards || run.Capacity > Slots - run.Archers) return null;
+            if (version < 3) run.Capacity = Math.Max(20, run.Guards);
+            if (run.Capacity < run.Guards) return null;
             field.Rebuild();
             run.Message = "Defenses restored. Prepare for the next assault.";
             return run;

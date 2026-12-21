@@ -1,5 +1,7 @@
 """Run from the project root with Playwright installed. This uses a fresh browser profile."""
 import os
+import base64
+import struct
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from playwright.sync_api import sync_playwright
@@ -55,6 +57,19 @@ with sync_playwright() as runner:
     page.touchscreen.tap(361, 106)
     page.locator("#fire").tap()
     assert "Reload" in page.locator("#fire").text_content()
+    # Continue an existing run at the former forge and roster limits.
+    data = struct.pack("<10i", 0x53494745, 3, 65, 10000, 4, 0, 120, -1, -1, 0x53494745)
+    page.evaluate("s=>localStorage.setItem('siegebound.river.v1',s)", base64.b64encode(data).decode())
+    page.reload()
+    page.locator("#barracks").tap()
+    page.locator("#tool3").tap()
+    page.locator("#tool7").tap()
+    assert page.locator("#friends").text_content() == "130"
+    assert "525" in page.locator("#tool7").text_content()
+    page.reload()
+    page.locator("#begin").wait_for()
+    assert page.locator("#friends").text_content() == "130"
+    assert "525" in page.locator("#tool7").text_content()
     assert not errors, errors
     browser.close()
     print("Recruitment, undo, construction, offline restore, wave and shot passed.")

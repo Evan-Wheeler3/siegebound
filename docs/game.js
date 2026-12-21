@@ -125,7 +125,7 @@ async function boot(){
   state=F.Read();dirty=true
   const s=state
   $('planning').hidden=!!s[0];$('assault').hidden=!s[0]
-  const waiting=s[3]+s[4]-s[20]
+  const waiting=s[3]-F.Deployed()
   $('phase').textContent=s[0]?(waiting>0?waiting+' queued':'Assault'):'Planning'
   $('wave').textContent='Wave '+s[1];$('cash').textContent=s[2].toLocaleString()
   $('friends').textContent=s[3];$('reds').textContent=s[0]?s[4]:s[5]
@@ -134,12 +134,12 @@ async function boot(){
   const guards=s[3]-s[14],capacity=F.Capacity(),wait=F.Cooldown()
   $('tool3').querySelector('span').textContent='Refill '+guards+'/'+capacity
   $('tool3').disabled=guards>=capacity||s[2]<50
-  $('barracks').disabled=capacity+s[14]+10>128||s[2]<200
+  $('barracks').disabled=s[2]<200
   $('send3').disabled=guards>=capacity||wait>0||s[2]<50
   const refill='Refill '+guards+'/'+capacity+' · '+(wait?wait+'s':'50')
   if($('send3').textContent!==refill)$('send3').textContent=refill
   $('tool4').querySelector('span').textContent='+ Bow ('+s[14]+')'
-  $('tool7').lastChild.textContent=s[6]===4?'Max':s[7]
+  $('tool7').lastChild.textContent=s[7]
   $('speed').textContent=speed+'×';$('pause').textContent=paused?'Resume':'Pause'
   $('aim').textContent=mode===7?'Cancel aim':'Aim catapult'
   $('aim').classList.toggle('active',mode===7)

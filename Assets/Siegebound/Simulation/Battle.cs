@@ -23,7 +23,7 @@ namespace Siegebound
         public const int Width = 96, Cells = Width * Width, Hz = 25;
         public const float Radius = 8;
         public static readonly V Engine = new V(96, 24);
-        public readonly Soldier[] Army;
+        public Soldier[] Army;
         public int Used { get; internal set; }
         public readonly Shot[] Shots = new Shot[8192];
         public readonly Ground[] Land = new Ground[Cells];
@@ -37,12 +37,36 @@ namespace Siegebound
         public int Tick, Alive, Flying, Ready, BurnUntil, Breaches;
         public V Fire;
         public bool Automatic = true;
-        readonly int[] head = new int[Cells], next, damage, queue = new int[Cells];
+        int[] next, damage;
+        readonly int[] head = new int[Cells], queue = new int[Cells];
         readonly int[][] distance = { new int[Cells], new int[Cells] };
         static readonly int[] steps = { 1, -1, Width, -Width };
         public static int Cell(V p) => (int)(p.X / 2) + Width * (int)(p.Y / 2);
         public static V Center(int c) => new V(2 * (c % Width) + 1, 2 * (c / Width) + 1);
         public int Cost(int team, int c) => distance[team][c];
+
+        internal int EnemyStart = Defender.InitialSlots;
+        // Friendly IDs stay stable. Rebase live enemy references when a purchase grows the roster.
+        internal void Grow(int slots)
+        {
+            int shift = slots - EnemyStart;
+            int size = slots + Defender.GroupSize;
+            var larger = new Soldier[size];
+            Array.Copy(Army, larger, EnemyStart);
+            if (Used > EnemyStart)
+            {
+                Array.Copy(Army, EnemyStart, larger, slots, Used - EnemyStart);
+                Used += shift;
+                for (int i = 0; i < Used; i++)
+                    if (larger[i].Target >= EnemyStart) larger[i].Target += shift;
+                for (int i = 0; i < Flying; i++)
+                    if (Shots[i].Target >= EnemyStart) Shots[i].Target += shift;
+            }
+            Army = larger;
+            next = new int[size];
+            damage = new int[size];
+            EnemyStart = slots;
+        }
 
         internal int Power;
         readonly bool defense;
@@ -52,8 +76,8 @@ namespace Siegebound
             if (count < 2 || count > 10000 || count % 2 != 0) throw new ArgumentOutOfRangeException();
             Mode = mode;
             defense = defender;
-            if (defense) { count = Defender.Slots + 5000; Automatic = false; }
-            Used = defense ? Defender.Slots : count;
+            if (defense) { count = EnemyStart + Defender.GroupSize; Automatic = false; }
+            Used = defense ? EnemyStart : count;
             Army = new Soldier[count]; next = new int[count]; damage = new int[count];
             Alive = defense ? 0 : count;
             int cols = (int)Math.Ceiling(Math.Sqrt(count * .8));
@@ -132,7 +156,7 @@ namespace Siegebound
             int[] d = distance[0];
             Array.Fill(d, int.MaxValue);
             int end = 0;
-            for (int i = Defender.Slots; i < Used; i++)
+            for (int i = EnemyStart; i < Used; i++)
             {
                 ref Soldier enemy = ref Army[i];
                 if (enemy.HP <= 0 || enemy.Position.Y >= 100) continue;

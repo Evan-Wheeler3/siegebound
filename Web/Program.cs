@@ -64,6 +64,7 @@ public static partial class Field
 
     [JSExport] public static void Cancel()=>run.Cancel();
     [JSExport] public static bool Expand()=>run.Expand();
+    [JSExport] public static int Deployed()=>run.Deployed;
     [JSExport] public static int Capacity()=>run.Capacity;
     [JSExport] public static int Cooldown()=>run.RefillSeconds;
     [JSExport] public static bool Recruit(int tool)=>run.Recruit((Order)tool);
